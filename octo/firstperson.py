@@ -15,6 +15,7 @@ import gfx
 import world
 import blocks3d
 import props3d
+import terrain
 from settings import TILE, PLAY_W, PLAY_H, HI
 
 FOV = 1.15                          # radians across the view (about 66 degrees)
@@ -29,6 +30,10 @@ WALLS = set(world.SOLID_ALL) - DECOR | {'X', 'G'}
 FOG_LEVELS = 12
 TURN = 0.055                        # radians a frame, turning at full stick
 COLW = 2 if HI >= 3 else 4          # pixels per column (the browser draws fewer, wider ones)
+
+
+def _shade(c):
+    return (c[0] * 7 // 8, c[1] * 7 // 8, c[2] * 7 // 8)
 
 
 def _mix(a, b, k):
@@ -64,16 +69,17 @@ class FirstPerson:
         if c is not None and c[0] == ch:
             return c
         tex = lv.tile_image(gfx.TILES, tx, ty)
+        land = terrain.height(tx, ty)                   # (hills, valleys and mountains: terrain.py)
         if ch in 'PQ':
             h = lv._height(tx, ty) * STEP_H             # the pyramid's steps (solid, but low)
         elif ch in WALLS:
-            h = WALL_H
+            h = max(WALL_H, land + 0.75) if land else WALL_H     # (the Surface's rock rises into mountains)
         elif ch == 'v':
-            h = -1.0                                    # a pit or a trench: a drop
+            h = land - 1.0                              # a pit or a trench: a drop
         elif ch == 'l':
-            h = -0.12                                   # lava, a little below the floor
+            h = land - 0.12                             # lava, a little below the floor
         else:
-            h = lv._height(tx, ty) * STEP_H             # (the pyramid's steps; flat ground is 0)
+            h = land + lv._height(tx, ty) * STEP_H      # (the pyramid's steps; flat ground is 0)
         if ch in DECOR or (ch in 'PQH' and h > 0):
             col = self._floor_colour(lv, tx, ty)
         else:
@@ -83,10 +89,39 @@ class FirstPerson:
             col = tuple(pygame.transform.average_color(tex))[:3]
         j = ((tx * 73856093) ^ (ty * 19349663)) % 9 - 4         # (each tile a shade lighter or darker)
         col = tuple(max(0, min(255, int(v * (1 + j * 0.014)))) for v in col)
+        if terrain.X0 <= tx <= terrain.X1 and terrain.Y0 <= ty <= terrain.Y1:      # (the Surface)
+            if ch in WALLS:
+                tex = self._rock_tex(lv.themes[ty][tx])        # mountains and ridges: layered rock
+            else:
+                tex = self._cliff_tex(lv.themes[ty][tx], tex)  # (its face, where it stands above its neighbours)
         c = self.cells[(tx, ty)] = (ch, h, col, tex)
         if len(self.cells) > 20000:
             self.cells.clear()
         return c
+
+    def _cliff_tex(self, theme, floor):
+        """The face of the ground where it drops away: grass (or sand) on the lip, earth or rock below."""
+        key = ('cliff', theme)
+        t = self.cells.get(key)
+        if t is None:
+            top, bot = terrain.CLIFF.get(theme, terrain.EARTH)
+            t = pygame.Surface((16, 16))
+            for y in range(16):
+                f = y / 15
+                pygame.draw.line(t, _mix(top, bot, f), (0, y), (15, y))
+            for x in (2, 7, 12):
+                pygame.draw.line(t, _mix(bot, (20, 14, 10), 0.4), (x, 3 + x % 4), (x + (1 if x % 2 else -1), 13))
+            lip = pygame.transform.average_color(floor)[:3]
+            pygame.draw.rect(t, lip, (0, 0, 16, 2))
+            self.cells[key] = t
+        return t
+
+    def _rock_tex(self, theme):
+        key = ('rock', theme)
+        t = self.cells.get(key)
+        if t is None:
+            t = self.cells[key] = terrain.rock_face(theme)
+        return t
 
     def _floor_colour(self, lv, tx, ty):
         area = 'dungeon' if world.area_at(tx, ty) in ('dungeon', 'trial') else 'overworld'
@@ -163,13 +198,13 @@ class FirstPerson:
         here = self.cell(lv, tx0, ty0)
         floor_col = here[2] if here[1] <= 0 else self._floor_colour(lv, tx0, ty0)
         surf.blit(self.background(top, hor, fog, floor_col), (0, 0))
-        eye = EYE + max(0.0, here[1] if here[0] not in WALLS else 0.0)
+        eye = EYE + (here[1] if here[0] not in WALLS else terrain.height(tx0, ty0))
         dx, dy = math.cos(yaw), math.sin(yaw)
         plx, ply = -dy * HALF_TAN, dx * HALF_TAN
         decor = {}
         self._cast_all(lv, surf, cx, cy, dx, dy, plx, ply, eye, fog, reach, decor)
         things = self._gather(game, cx, cy, dx, dy, plx, ply, eye, reach, decor)
-        self._draw_sprites(surf, things, fog, reach)
+        self._draw_sprites(surf, things, fog, reach, eye)
         self._draw_tentacles(game, surf)
 
     def _cast_all(self, lv, surf, cx, cy, dx, dy, plx, ply, eye, fog, reach, decor):
@@ -186,6 +221,7 @@ class FirstPerson:
         columns = self.columns
         levels = FOG_LEVELS
         inv_reach = levels / reach
+        snow_h = WALL_H + terrain.SNOW
         for c in range(ncol):
             camx = 2 * (c + 0.5) / ncol - 1
             rx, ry = dx + plx * camx, dy + ply * camx
@@ -204,7 +240,7 @@ class FirstPerson:
             ybuf = PLAY_H
             ch, h_cur, col, tex = cell(lv, mx, my)
             if ch in WALLS:
-                h_cur = 0.0                         # (squeezed into a wall: look out of it)
+                h_cur = eye - EYE                   # (squeezed into a wall: look out of it)
             zwall = reach
             run_col, run_bot = None, ybuf
             while True:
@@ -244,7 +280,14 @@ class FirstPerson:
                         decor[k] = d
                 if h_next > h_cur:                  # a wall, or a step up: its face, from its picture
                     yt = int(hz + (eye - h_next) * F / d)
-                    if yt < ybuf:
+                    if yt < ybuf and h_next - h_cur < 0.45 and ch not in WALLS:
+                        fc = fog_col(_shade(col), fog, lvl)          # (a hillside: no cliff here)
+                        if fc != run_col:
+                            if run_col is not None and run_bot > ybuf:
+                                fill(run_col, (x, ybuf, colw, run_bot - ybuf))
+                            run_col, run_bot = fc, ybuf
+                        ybuf = yt if yt > 0 else 0
+                    elif yt < ybuf:
                         if run_col is not None and run_bot > ybuf:
                             fill(run_col, (x, ybuf, colw, run_bot - ybuf))
                         run_col = None
@@ -258,16 +301,29 @@ class FirstPerson:
                         tc = cols[min(n - 1, int(wx * n))]
                         th = tc.get_height()
                         yb = hz + (eye - h_cur) * F / d
-                        face = max(1.0, yb - yt)                # the whole face, on screen
-                        v0 = (0 - yt) / face * th if yt < 0 else 0.0
-                        v1 = (ybuf - yt) / face * th if yb > ybuf else th
-                        a, b = int(v0), min(th, int(math.ceil(v1)))
-                        if b > a:
-                            part = tc if (a == 0 and b == th) else tc.subsurface((0, a, 1, b - a))
-                            sy0 = yt + a * face / th
-                            hgt = int((b - a) * face / th) + 1
-                            if hgt > 0:
-                                blit(scale(part, (colw, hgt)), (x, int(sy0)))
+                        reps = max(1, int((h_next - h_cur) / 1.2 + 0.5))     # (tall faces: the picture repeats)
+                        seg = (yb - yt) / reps
+                        for r_ in range(reps):
+                            st = yt + r_ * seg                  # this piece of the face, on screen
+                            if st >= ybuf:
+                                break
+                            if st + seg <= 0:
+                                continue
+                            face = max(1.0, seg)
+                            v0 = (0 - st) / face * th if st < 0 else 0.0
+                            v1 = (ybuf - st) / face * th if st + seg > ybuf else th
+                            a, b = int(v0), min(th, int(math.ceil(v1)))
+                            if b > a:
+                                part = tc if (a == 0 and b == th) else tc.subsurface((0, a, 1, b - a))
+                                sy0 = st + a * face / th
+                                hgt = int((b - a) * face / th) + 1
+                                if hgt > 0:
+                                    blit(scale(part, (colw, hgt)), (x, int(sy0)))
+                        face = max(1.0, yb - yt)
+                        if ch in WALLS and h_next >= snow_h and yt < ybuf:      # snow on the peaks
+                            sy1 = min(ybuf, int(yt + face * 0.3))
+                            if sy1 > max(0, yt):
+                                fill(fog_col((236, 242, 250), fog, lvl), (x, max(0, yt), colw, sy1 - max(0, yt)))
                         ybuf = yt if yt > 0 else 0
                         if h_next - eye > 0 and zwall == reach:
                             zwall = d
@@ -308,7 +364,7 @@ class FirstPerson:
             # the picture's foot (the middle of the tile's ground) in its own pixels
             pr = proj(tx + 0.5, ty + blocks3d.GROUND / TILE, cx, cy, dx, dy, plx, ply)
             if pr:
-                out.append((pr[1], pr[0], img, img.get_height() / HI / TILE, 0.0, 'pic',
+                out.append((pr[1], pr[0], img, img.get_height() / HI / TILE, terrain.height(tx, ty), 'pic',
                             (TILE * HI / 2 - ox) / img.get_width(), (blocks3d.GROUND * HI - oy) / img.get_height()))
         # creatures, folk, treasure, Pebble
         ents = [e for e in game.enemies if e.active and not e.dead]
@@ -333,11 +389,12 @@ class FirstPerson:
             if k < 1 and depth < 0.9:
                 continue
             lift = (getattr(e, 'z', 0) or 0) / TILE if isinstance(getattr(e, 'z', 0), (int, float)) else 0.0
+            lift += terrain.height(e.rect.centerx // TILE, (e.rect.bottom - 1) // TILE)
             out.append((depth, sx, img, img.get_height() / TILE * k, lift, 'pic', fx, fy))
         # the big 3D things: the shop, the Fusion Machine, buildings, statues
         for prop in props3d.PROPS:
-            if prop.key == 'pyramid' or prop.kind == 'portal':
-                continue
+            if prop.key == 'pyramid' or prop.kind == 'portal' or prop.key.startswith('mountain'):
+                continue                                    # (the pyramid and the mountains are the ground itself)
             pj = proj((prop.x + prop.w / 2) / TILE, (prop.y + prop.h) / TILE, cx, cy, dx, dy, plx, ply)
             if not pj or pj[1] > reach or not (-PLAY_W < pj[0] < PLAY_W * 2):
                 continue
@@ -392,14 +449,14 @@ class FirstPerson:
         foot_x, foot_y = pad + r.w / 2 - box.x, pad + r.h - box.y
         return tmp.subsurface(box), foot_x / box.w, max(0.0, min(1.0, foot_y / box.h))
 
-    def _draw_sprites(self, surf, things, fog, reach):
+    def _draw_sprites(self, surf, things, fog, reach, eye=EYE):
         F, hz = FOCAL, HORIZON
         ncol, colw = self.ncol, COLW
         zbuf = self.zbuf
         for t in sorted(things, key=lambda t: -t[0]):
             depth, sx, img, hgt, lift, kind = t[:6]
             ph = hgt * F / depth                              # height on screen
-            yb = hz + (EYE - lift) * F / depth                # its foot on the floor
+            yb = hz + (eye - lift) * F / depth                # its foot on the ground
             if kind == 'glow':
                 r = max(1, int(ph * 0.5))
                 c0 = int(sx) // colw

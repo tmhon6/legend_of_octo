@@ -350,6 +350,27 @@ Every new region has its own creature (16 new kinds), its own guardian (who drop
 and its own music. There are **74 trial portals** in all. Press **M**, then left/right, to flip
 between the maps of the worlds you've visited.
 
+### Land forms
+
+The Surface isn't flat any more:
+* **Hills** roll up and down all over it, and the dunes of the Dune Desert run in long ridges. You
+  can walk anywhere on them: the ground only ever climbs a quarter of a tile at a time.
+* **Valleys** sink down round the ponds, so the water sits at the bottom.
+* **Cliffs**: flat-topped **mesas** stand two tiles above the ground round them, with rock and
+  earth faces all round and one ramp up. Nothing that walks can climb a cliff or drop down one
+  (anything more than half a tile high), so the ramp is the only way up, but flying creatures
+  and shots go straight over.
+* **Mountains**: two snowy peaks (in the Tide Meadows and the Palm Jungle) and a **volcano** in
+  Volcano Ridge, with lava glowing in its crater and running down its sides. The rock walls
+  between the regions and round the edge of the world rise into ridges and mountain ranges,
+  snowy where they're high.
+
+From above, the hills are shaded where they face away from the light, contour lines show each
+tile of height, the cliffs show their faces, and the mountains stand up in 3D. In first person
+it's all real: hills rise and fall in front of you, your eyes go up as you climb, and from a mesa
+top you look out over the land below. Every place you could reach before is still reachable
+(`tools/gen_terrain.py` checks it as it makes the land, and makes the same land every time).
+
 ### Six new forms
 
 **Sandy** (sand quake; dodges one hit in four), **Leafy** (poison vine lash; heals and has
@@ -506,6 +527,7 @@ Saves from before scores existed are scored for the progress they've already mad
   else that stands on a tile
 * `decor3d.py`: the other worlds' things in 3D: trees, palms, bushes, cacti, crystals, ice, toadstools,
   bones, rock spires, statues, lamps and hedges
+* `terrain.py`, `terrain_data.py`: the Surface's land forms: the height of every tile (made by `tools/gen_terrain.py`), the cliff rule, and the shading, cliff faces, snow and 3D mountains
 * `firstperson.py`: the first-person view: a raycaster over the tile map (walls cut from their own tile art, floors and fog), billboards for everything standing up, Octo's tentacles, and the steering and aiming
 * `scene3d.py`: the 3D layer of the world (drawn in depth order with Octo) and the portal animation
 * `attacks3d.py`: every attack in 3D: shots, slaps, rings, beams, bolts, whirlpools, bombs and sparks

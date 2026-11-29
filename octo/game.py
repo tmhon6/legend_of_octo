@@ -11,6 +11,7 @@ import pygame
 
 import blocks3d
 import forms
+import terrain
 import fx
 import gfx
 import sound
@@ -2312,6 +2313,7 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home, FirstPersonGame):
                 yield
         yield from self._warm_folk()
         yield from blocks3d.warm_decor()            # the other worlds' trees, palms, crystals and the rest
+        terrain.warm(world.LEVEL)                   # the Surface's hill shading (terrain.py)
 
     def start_ride(self, up):
         """Ride a geyser up to the sky islands, or fall back down to the sea (transition3d)."""

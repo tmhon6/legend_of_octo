@@ -23,6 +23,7 @@ import pygame
 import cities
 import gfx
 import temples
+import terrain as _terrain
 
 from settings import TILE
 
@@ -51,6 +52,7 @@ for _g in cities.OVERWORLD_GATES.values():
     for (_x, _y), _ch in list(_g['set'].items()) + [(_g['door'], 'E')]:
         LEVEL[_y] = LEVEL[_y][:_x] + _ch + LEVEL[_y][_x + 1:]
     CITY_ART.update(_g['art'])
+_terrain.apply(LEVEL)                # the Surface's land forms: its new mountains, and the volcano's crater
 LEVEL_W, LEVEL_H = len(LEVEL[0]), len(LEVEL)
 BELLS_NEEDED = 1 + len(TEMPLES)      # the Sunken Shrine's bell + one per temple
 SEAL = [(148, 77), (149, 77)]
@@ -832,6 +834,8 @@ class Level:
         for tx, ty, ch in self.tiles_in(rect):
             if self.solid(ch, who):
                 return True
+        if (who == 'player' or who == 'walker') and _terrain.steep(rect):
+            return True                     # a cliff: too high to climb, too far to drop (terrain.py)
         if who != 'shot':
             for b in self.blockers:
                 if rect.colliderect(b):
@@ -905,6 +909,7 @@ class Level:
         for ty in range(key[1] * c, min(self.h, key[1] * c + c)):
             for tx in range(key[0] * c, min(self.w, key[0] * c + c)):
                 self._blit_tile(tiles, tx, ty, surf, off)
+        _terrain.paint(self, surf, key[0] * c, key[1] * c, key[0] * c + c - 1, key[1] * c + c - 1, off)
         return surf
 
     def draw_view(self, dest, tiles, view):
@@ -915,7 +920,9 @@ class Level:
             for (tx, ty) in self.dirty_tiles:
                 key = (tx // c, ty // c)
                 if key in self.chunks:
-                    self._blit_tile(tiles, tx, ty, self.chunks[key], (key[0] * c * TILE, key[1] * c * TILE))
+                    off = (key[0] * c * TILE, key[1] * c * TILE)
+                    self._blit_tile(tiles, tx, ty, self.chunks[key], off)
+                    _terrain.paint(self, self.chunks[key], tx, ty, tx, ty, off)
             self.dirty_tiles.clear()
         span = c * TILE
         for cy in range(max(0, view.top // span), (view.bottom - 1) // span + 1):
@@ -1045,3 +1052,14 @@ def _flat_shade():
 import props3d as _props3d  # noqa: E402  (3D buildings stand on these tiles)
 import blocks3d as _blocks3d  # noqa: E402  (kelp and coral stand up in 3D on these)
 _props3d.build_props(__import__(__name__))
+
+
+def _theme_of(tx, ty):
+    """(theme_at, without waiting for the region grid: for a few tiles while the game starts)"""
+    for name, *rects in REGIONS:
+        if any(in_rect(tx, ty, r) for r in rects):
+            return THEMES.get(name, 'reef')
+    return THEMES.get('CORAL REEF', 'reef')
+
+
+_terrain.add_props(_props3d, _theme_of)        # the Surface's mountains, in 3D (terrain.py)
