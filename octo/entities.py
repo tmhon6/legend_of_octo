@@ -154,7 +154,7 @@ class Player(Entity):
                 dx, dy = (tx - cx) / d, (ty - cy) / d
                 self.facing = cardinal(dx, dy)
             else:
-                dx, dy = DIRS[self.facing]
+                dx, dy = self.look_dir(game)
             sx, sy = cx - 4 + dx * 8, cy - 4 + dy * 8
             if self.ink_mode == 'line':
                 if sum(1 for s in game.shots if isinstance(s, Ink)) >= 6:
@@ -246,7 +246,7 @@ class Player(Entity):
             dx, dy = (tx - cx) / d, (ty - cy) / d
             self.facing = cardinal(dx, dy)
         else:
-            dx, dy = DIRS[self.facing]
+            dx, dy = self.look_dir(game)
         if self.mood == 'ice':
             game.shots.append(IceShard(cx - 4 + dx * 8, cy - 4 + dy * 8, dx * 3.6, dy * 3.6))
             self.shoot_cd = 44
@@ -261,6 +261,14 @@ class Player(Entity):
             sound.play('wisp')
         self.attack_t = 8
 
+    def look_dir(self, game):
+        """The way Octo faces: exactly where he looks in first person, or else straight up, down,
+        left or right."""
+        fp = getattr(game, 'fp_on', None)
+        if fp is not None and fp():
+            return game.fp_look()
+        return DIRS[self.facing]
+
     def aim(self, game, cx, cy, reach=None):
         """Unit vector towards the nearest enemy (or the way Octo faces)."""
         target = game.nearest_enemy((cx, cy), reach or INK_AIM_RANGE)
@@ -270,7 +278,7 @@ class Player(Entity):
             dx, dy = (tx - cx) / d, (ty - cy) / d
             self.facing = cardinal(dx, dy)
             return dx, dy
-        return DIRS[self.facing]
+        return self.look_dir(game)
 
     def fusion_attack(self, game, cx, cy):
         """Attacks built from a shape and an element: every fused form, plus the newer base forms."""

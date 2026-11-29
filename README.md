@@ -71,6 +71,7 @@ In the browser, saves go to the browser's local storage instead of `savegame.jso
 | X / Right Shift    | Next form                                           |
 | 1-9, 0             | Jump straight to a form (X cycles through all of them) |
 | C                  | Happy ink style: long line <-> short wide burst     |
+| E                  | **First person**: see through Octo's eyes (on a phone: the **VIEW** button). ←/→ turn, ↑/↓ swim forwards and back; attacks aim where you look. Press again for the view from above |
 | V                  | Ink jet: a quick dash that leaves a stinging ink cloud (you can't be hurt mid-jet) |
 | B                  | Drop a bubble bomb (buy them in the Pearl Shop)     |
 | T                  | Warp to a completed trial portal or Octo's house (and, after the Octo Express milestone, to the towns) |
@@ -86,6 +87,17 @@ In the browser, saves go to the browser's local storage instead of `savegame.jso
 
 The mouse pointer only shows on the title screen and the pause menu, where you can click their
 buttons; while you play it's hidden. On a computer, Esc on the title screen closes the game.
+
+### First person
+
+Press **E** (or tap **VIEW**) and the camera moves into Octo's eyes. Rock and temple walls rise up
+around you, built from their own tile art; the sand, grass and temple floors stretch away into the
+blue of the water (or the haze of the sky, or the dark of a gloomy palace, where you can only see a
+few tiles ahead). Kelp, coral, palms, trees, crystals and statues stand up as their 3D pictures, and
+so do creatures, townsfolk, treasure, the shops and the machines. Your own tentacles, in your form's
+colours, curl up from the bottom of the screen and lunge when you attack. On the minimap a little
+yellow line shows which way you're looking. Everything else plays the same: it's only the camera
+that changes, and the trip into a portal, geyser rides and the cut-scenes still play from above.
 
 ### Player two: Pebble the snail
 
@@ -494,6 +506,7 @@ Saves from before scores existed are scored for the progress they've already mad
   else that stands on a tile
 * `decor3d.py`: the other worlds' things in 3D: trees, palms, bushes, cacti, crystals, ice, toadstools,
   bones, rock spires, statues, lamps and hedges
+* `firstperson.py`: the first-person view: a raycaster over the tile map (walls cut from their own tile art, floors and fog), billboards for everything standing up, Octo's tentacles, and the steering and aiming
 * `scene3d.py`: the 3D layer of the world (drawn in depth order with Octo) and the portal animation
 * `attacks3d.py`: every attack in 3D: shots, slaps, rings, beams, bolts, whirlpools, bombs and sparks
 * `transition3d.py`: diving from one scene into the next (the opening into the title, the title into the game)

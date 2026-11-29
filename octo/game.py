@@ -28,6 +28,7 @@ import style
 from people import Citizen, LegendStatue
 from town import TownLife
 from scene3d import Scene3D
+from firstperson import FirstPersonGame, VIEW_KEYS
 from coop import Coop
 from home import Home, HomeThing
 import coop
@@ -235,7 +236,7 @@ def tile_to_px(tx, ty):
     return tx * TILE + TILE / 2 - 8, ty * TILE + TILE / 2 - 8
 
 
-class Game(TownLife, Scene3D, Coop, Hud3D, Home):
+class Game(TownLife, Scene3D, Coop, Hud3D, Home, FirstPersonGame):
     def __init__(self):
         problems = [] if WEB else world.validate()     # a developer check: skipped in the browser to load faster
         if problems:
@@ -588,8 +589,9 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home):
 
     def nearest_enemy(self, pos, max_dist):
         best, best_d = None, max_dist
+        fp = self.fp_on()                       # (in first person: only enemies in front of Octo)
         for e in self.enemies:
-            if not e.active or not self.view_rect.colliderect(e.rect):
+            if not e.active or not self.view_rect.colliderect(e.rect) or (fp and not self.fp_sees(e)):
                 continue
             ex, ey = e.rect.center
             d = math.hypot(ex - pos[0], ey - pos[1])
@@ -2389,7 +2391,10 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home):
             elif k in SAVE_KEYS:
                 self.save_game()
             elif k in JET_KEYS:
-                self.player.jet(self, self.held[-1] if self.held else self.touch.dir)
+                if self.fp_on():
+                    self.fp_jet()                 # (straight ahead, where Octo looks)
+                else:
+                    self.player.jet(self, self.held[-1] if self.held else self.touch.dir)
             elif k in BOMB_KEYS:
                 self.player.drop_bomb(self)
             elif (k in FLIP_KEYS or k in FORM_KEYS) and self.inside_ghost_wall():
@@ -2398,6 +2403,8 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home):
                 self.player.flip()
             elif k in INK_MODE_KEYS:
                 self.player.toggle_ink()
+            elif k in VIEW_KEYS:
+                self.toggle_first_person()
             elif k in PAUSE_KEYS:
                 self.state = 'pause'
                 self.pause_msg = ''
@@ -2837,9 +2844,14 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home):
         if p.in_sky and p.sphere <= 0:
             p.sphere = p.SPHERE_MAX         # e.g. loading a save made up in the sky
         p.analog = self.touch.vec if not self.held else None
+        fp = self.fp_on()
+        if fp:                                   # first person: left and right turn, up and down swim
+            move_dir, p.analog = self.fp_controls(move_dir)
         if isinstance(getattr(self, 'dive', None), transition3d.GeyserRide):
             move_dir, p.analog = None, None      # Octo holds still while the geyser carries him
         p.update(self, move_dir)
+        if fp:
+            self.fp_face()
         cam0 = getattr(self, 'cam', None)
         self.update_camera()
         self.cam_still = cam0 == self.cam
@@ -3053,7 +3065,11 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home):
             self.draw_museum(self.hires_layer(clear=False))
             return
 
-        self.draw_world(self.play_surf)
+        fp = self.fp_on()
+        if fp:
+            self.draw_first_person(self.play_surf)      # what Octo sees (firstperson.py)
+        else:
+            self.draw_world(self.play_surf)
         scr.fill((0, 0, 0))
         sx = sy = 0
         if self.shake:
@@ -3061,7 +3077,8 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home):
         scr.blit(self.play_surf, (sx, HUD_H + sy))
         self.shake_xy = (sx, sy)
         self.draw_hud(scr)
-        self.draw_world3d(self.world_layer(), (sx, sy))
+        if not fp:
+            self.draw_world3d(self.world_layer(), (sx, sy))
         self.draw_hud3d(self.world_layer())
         # everything from here on goes over the 3D layer
         scr = self.ui_layer()
@@ -3226,7 +3243,8 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home):
     def draw_world_post(self, ps):
         """Tints, light rays, the vignette and darkness: drawn over the 3D layer as well."""
         ox, oy = -self.cam[0], -self.cam[1]
-        if self.pyramid_in_view():
+        fp = self.fp_on()                           # (first person: its own fog does the dark)
+        if self.pyramid_in_view() and not fp:
             sx, sy = getattr(self, 'shake_xy', (0, 0))
             self.draw_lifted(ps, ox + sx, oy + sy)
         theme = world.THEMES.get(self.region, 'reef') if self.area in ('overworld', 'sky') else None
@@ -3238,12 +3256,12 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home):
         if tfx:
             col, alpha, parts = tfx
             ps.blit(self.tint_layer(col, alpha), (0, 0))
-        if self.area in ('overworld', 'sky') and theme not in ('abyss', 'vents', 'city'):
+        if self.area in ('overworld', 'sky') and theme not in ('abyss', 'vents', 'city') and not fp:
             off = int(math.sin(self.t * 0.01) * 30) - 60
             ps.blit(self.rays, (off, 0))
         fx.depth_vignette(ps, 0.6 if self.area == 'sky' else 1.0)
-        if (self.region in world.DARK_REGIONS and self.area == 'overworld' and not self.trial) or \
-                (self.trial and world.TRIALS[self.trial['name']].get('dark')):
+        if not fp and ((self.region in world.DARK_REGIONS and self.area == 'overworld' and not self.trial) or
+                       (self.trial and world.TRIALS[self.trial['name']].get('dark'))):
             self.draw_darkness(ps, ox, oy)
             if self.trial:                           # orbs still glint in the dark
                 for it in self.pickups:
@@ -3722,6 +3740,10 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home):
                 hx, hy = world.CITIES['home']['door']
                 cx, cy = (hx + 0.5) * TILE, (hy + 0.5) * TILE
             pygame.draw.rect(scr, (255, 255, 255), (x + int((cx / TILE - x0) * kx) - 1, y + int((cy / TILE - y0) * ky) - 1, 3, 3))
+        if self.fp_on() and not home:                # first person: which way Octo is looking
+            mx, my = x + (p.rect.centerx / TILE - x0) * kx, y + (p.rect.centery / TILE - y0) * ky
+            lx, ly = self.fp_look()
+            pygame.draw.line(scr, (255, 230, 90), (int(mx), int(my)), (int(mx + lx * 5), int(my + ly * 5)))
         if wld == 'sea':
             for boss in ('throne', 'murk'):
                 if boss not in self.cleared and (self.t // 20) % 2:

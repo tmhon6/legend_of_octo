@@ -26,7 +26,7 @@ PILLS = [('pause', "II", pygame.K_p), ('map', "MAP", pygame.K_m), ('warp', "WARP
          ('forms', "FORMS", pygame.K_f),
          ('bomb', "BOMB", pygame.K_b), ('ink', "INK", pygame.K_c), ('save', "SAVE", pygame.K_LSHIFT),
          ('mute', "MUTE", pygame.K_n), ('hat', "HAT", pygame.K_h), ('quest', "QUEST", pygame.K_q),
-         ('full', "FULL", None)]
+         ('view', "VIEW", pygame.K_e), ('full', "FULL", None)]
 ARROW = {'up': pygame.K_UP, 'down': pygame.K_DOWN, 'left': pygame.K_LEFT, 'right': pygame.K_RIGHT}
 
 
@@ -171,7 +171,8 @@ class TouchControls:
         if self.mode == 'sides':
             s, W = self.side, SCREEN_W + 2 * self.side
             # left: pause / map / warp / full on top, D-pad below.  right: the rest, then buttons
-            left, right = ['pause', 'map', 'warp', 'full', 'hat', 'quest'], ['forms', 'bomb', 'ink', 'save', 'mute']
+            left, right = ['pause', 'map', 'warp', 'full', 'hat', 'quest'], ['forms', 'bomb', 'ink', 'save', 'mute',
+                                                                             'view']
             pw, ph = min(s - 12, 74), 14
             rects = {}
             for col, x0 in ((left, (s - pw) // 2), (right, W - s + (s - pw) // 2)):
