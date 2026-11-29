@@ -2,10 +2,10 @@
 
 Every form has a passive STRENGTH that is on while Octo is in that form.
 
-The Fusion Machine (next to the Pearl Shop) can fuse ANY two base forms. Every pair leads to one of 24
-attack shapes, and there is exactly one fused form for each shape (no copies of the same attack): fusing
-a pair makes the fused form for its shape. A fused form also gets boosted versions of both parents'
-strengths. The Mega Machine works the same way: one mega form for each of its six giant attacks.
+The Fusion Machine (next to the Pearl Shop) can fuse ANY two base forms. There are just TEN fused forms,
+each with an attack no base form has, and every pair of base forms makes one of them (19 pairs each). A
+fused form gets boosted versions of both parents' strengths, and hits harder and recharges faster than
+any base form. The Mega Machine works the same way: one mega form for each of its six giant attacks.
 
 One special form isn't a fusion at all: fuse a form with ITSELF and the machine glitches, and Octo
 comes out CORRUPTED.
@@ -274,82 +274,76 @@ def _one_per_shape(table):
     return {fid: table[fid] for fid in keep.values()}, keep
 
 
-FUSIONS, FOR_SHAPE = _one_per_shape(ALL_PAIRS)
-MERGED = {fid: FOR_SHAPE[f['shape']] for fid, f in ALL_PAIRS.items()}       # an old save's form -> the one kept
-FIRST_FUSIONS = sorted(FUSIONS)        # the sixteen there were before v2.11 (the mega forms are made from these)
+FUSIONS, FOR_SHAPE = _one_per_shape(ALL_PAIRS)          # the sixteen there were from v2.5 to v2.10
 
-# ---------------------------------------------------------------------------- eight more fused forms
-# Eight more attack shapes, each with a fused form of its own (24 in all, still no two alike). Each new
-# form is made from its own pair of base forms and takes over some of the pairs that made the first
-# sixteen (the tables above stay as they were, so older saves load just the same).
+# ---------------------------------------------------------------------------- newer fused attacks
+# v2.11 brought eight more attack shapes, each with a fused form of its own. These four stayed.
 NEW_SHAPES = {
-    'geyser': ("GEYSER", "GEYSER", "A WATER SPOUT BURSTS UP UNDER EACH OF THE THREE NEAREST ENEMIES"),
     'harpoon': ("HOOK", "HARPOON", "A HARPOON SPEARS THE FIRST ENEMY IN LINE AND REELS IT IN"),
     'saw': ("SAW", "SAW", "A SPINNING SAW RICOCHETS OFF THE WALLS, CUTTING THROUGH ENEMIES"),
-    'spray': ("SPRAY", "SPRAY", "A RAPID STREAM OF INK PELLETS SPRAYS AT THE ENEMIES AHEAD"),
-    'sonar': ("SONAR", "SONAR", "WAVES OF SOUND BLAST OUT IN A CONE AHEAD, HITTING EVERY ENEMY IN IT"),
     'mortar': ("MORTAR", "MORTAR", "A BIG BOMB ARCS OVER WALLS AND BURSTS ON THE ENEMIES WHERE IT LANDS"),
-    'swarm': ("SWARM", "SWARM", "A SCHOOL OF LITTLE FISH SWARMS THE NEAREST ENEMIES, NIBBLING"),
     'grab': ("GRAB", "TENTACLES", "TENTACLES BURST UP UNDER THE ENEMIES AROUND YOU AND HOLD THEM TIGHT"),
 }
 SHAPES.update(NEW_SHAPES)
-NEW_NAMED = {('bubble', 'sandy'): ('gushy', 'GUSHY', 'geyser', 'push'),
-             ('ghost', 'magnet'): ('hooky', 'HOOKY', 'harpoon', 'drain'),
+NEW_NAMED = {('ghost', 'magnet'): ('hooky', 'HOOKY', 'harpoon', 'drain'),
              ('stony', 'crysty'): ('spinny', 'SPINNY', 'saw', 'weaken'),
-             ('blue', 'cloudy'): ('squirty', 'SQUIRTY', 'spray', 'slow'),
-             ('mad', 'air'): ('shouty', 'SHOUTY', 'sonar', 'stun'),
              ('spiky', 'stony'): ('bomby', 'BOMBY', 'mortar', 'burn'),
-             ('wobbly', 'leafy'): ('fishy', 'FISHY', 'swarm', 'poison'),
-             ('mad', 'ice'): ('grabby', 'GRABBY', 'grab', 'freeze')}
+             ('mad', 'ice'): ('grabby', 'GRABBY', 'grab', 'poison')}
 for (_a, _b), (_fid, _name, _shape, _elem) in NEW_NAMED.items():
     FUSIONS[_fid] = {'parents': (_a, _b), 'name': _name, 'shape': _shape, 'element': _elem,
                      'attack': f"{ELEMENTS[_elem][0]} {SHAPES[_shape][1]}", 'label': SHAPES[_shape][0],
                      'desc': f"{SHAPES[_shape][2]}, {ELEMENTS[_elem][1]}."}
-    FOR_SHAPE[_shape] = _fid
+
+# ---------------------------------------------------------------------------- just ten
+# Since v2.12 the machine makes just TEN fused forms, the ones whose attacks no base form has, and each
+# is stronger than a fused form used to be. Any other fused form in an older save becomes the one its
+# pair of base forms makes now.
+TEN = ('stormy', 'prickly', 'wispy', 'breezy', 'frosty', 'sparky', 'hooky', 'spinny', 'bomby', 'grabby')
+FUSED_POWER = 1           # every fused form hits this much harder...
+FUSED_RECHARGE = 0.8      # ...and its attack recharges this much faster
+_PARENTS = {fid: f['parents'] for fid, f in ALL_PAIRS.items()}      # every fused form there has ever been
+_PARENTS.update({fid: f['parents'] for fid, f in FUSIONS.items()})
+_PARENTS.update({'gushy': ('bubble', 'sandy'), 'squirty': ('blue', 'cloudy'), 'shouty': ('mad', 'air'),
+                 'fishy': ('wobbly', 'leafy')})                     # (four of v2.11's that went)
+_BEFORE = {f['parents']: FOR_SHAPE[f['shape']] for f in ALL_PAIRS.values()}     # pair -> form, v2.5 to v2.10
+FUSIONS = {fid: FUSIONS[fid] for fid in TEN}
+FOR_SHAPE = {f['shape']: fid for fid, f in FUSIONS.items()}
+
+
+def _pair_key(a, b):
+    return (a, b) if BASE.index(a) < BASE.index(b) else (b, a)
 
 
 def _share_pairs():
-    """Which fused form each of the 190 pairs of base forms makes. Every pair keeps the form it made
-    before, except that each new form takes its own pair, and then the new forms take turns picking
-    more from the first sixteen's (the pairs nearest to them: sharing a parent, or leaning to their
-    element) until the first sixteen are down to eight pairs each. The pair a form is named for
-    always makes it."""
-    pair = {f['parents']: FOR_SHAPE[f['shape']] for f in ALL_PAIRS.values()}
-    order = list(pair)
-    namesake = set()
-    for d in FUSIONS.values():
-        a, b = d['parents']
-        namesake.add((a, b) if (a, b) in pair else (b, a))
-    count = {}
-    for f in pair.values():
-        count[f] = count.get(f, 0) + 1
-    new = [v[0] for v in NEW_NAMED.values()]
-    for (a, b), (fid, *_) in NEW_NAMED.items():
-        key = (a, b) if (a, b) in pair else (b, a)
-        count[pair[key]] -= 1
-        pair[key] = fid
-        count[fid] = 1
-    keep = 8
-    took = True
-    while took:
+    """Which of the ten each of the 190 pairs of base forms makes (19 pairs each). The pair a form is
+    named for makes it, and a pair that made one of the ten before still does. The others are shared
+    out in turns: each form takes the pair nearest to it (one with a parent of its own, or leaning to
+    its element)."""
+    pair = {_pair_key(*f['parents']): fid for fid, f in FUSIONS.items()}
+    for (a, b), fid in _BEFORE.items():
+        if fid in FUSIONS:
+            pair.setdefault(_pair_key(a, b), fid)
+    count = {fid: 0 for fid in TEN}
+    for fid in pair.values():
+        count[fid] += 1
+    free = [k for k in itertools.combinations(BASE, 2) if k not in pair]
+    per = (len(pair) + len(free)) // len(TEN)
+    while free:
         took = False
-        for fid in new:
+        for fid in TEN:
+            if not free or count[fid] >= per:
+                continue
             d = FUSIONS[fid]
-            best = None
-            for i, key in enumerate(order):
-                old = pair[key]
-                if old in new or count[old] <= keep or key in namesake:
-                    continue
-                score = 2 * len(set(key) & set(d['parents'])) + (d['element'] in (LEANS[key[0]], LEANS[key[1]]))
-                rank = (-score, -count[old], i)
-                if best is None or rank < best[0]:
-                    best = (rank, key)
-            if best:
-                key = best[1]
-                count[pair[key]] -= 1
-                pair[key] = fid
-                count[fid] += 1
-                took = True
+
+            def near(k):
+                return 2 * len(set(k) & set(d['parents'])) + (d['element'] in (LEANS[k[0]], LEANS[k[1]]))
+            best = max(free, key=lambda k: (near(k), -free.index(k)))
+            free.remove(best)
+            pair[best] = fid
+            count[fid] += 1
+            took = True
+        if not took:
+            per += 1
     return pair
 
 
@@ -383,8 +377,10 @@ def _fuse_stats(a, b):
 
 for _f, _d in FUSIONS.items():
     _a, _b = _d['parents']
+    _st = _fuse_stats(_a, _b)
+    _st['power'] = _st.get('power', 0) + FUSED_POWER
     STRENGTHS[_f] = (STRENGTHS[_a][0] + "+ / " + STRENGTHS[_b][0] + "+",
-                     "THE STRENGTHS OF BOTH FORMS, EVEN STRONGER.", _fuse_stats(_a, _b))
+                     "THE STRENGTHS OF BOTH FORMS, EVEN STRONGER, AND +1 DAMAGE ON EVERY HIT.", _st)
     NAMES[_f] = _d['name']
     ATTACKS[_f] = _d['attack']
 
@@ -410,6 +406,14 @@ MEGA_SHAPES = {
 }
 MEGA_COST = 100
 MEGAS = {}
+# the six, picked by hand since v2.12: giant attack -> (the two fused forms that make it, its name).
+# Any other pair of fused forms makes the one for the giant attack its pair leads to.
+MEGA_NAMED = {'supernova': ('sparky', 'wispy', 'BLASTY'),
+              'tsunami': ('breezy', 'frosty', 'SPLASHY'),
+              'meteor': ('bomby', 'stormy', 'COMETY'),
+              'blackhole': ('grabby', 'hooky', 'GULPY'),
+              'prism': ('sparky', 'spinny', 'SPARKLY'),
+              'titan': ('bomby', 'prickly', 'CRUSHY')}
 
 
 def mega_id(a, b):
@@ -422,36 +426,24 @@ def _mega_shape(mid):
     return list(MEGA_SHAPES)[zlib.crc32(mid.encode()) % len(MEGA_SHAPES)]
 
 
-_MEGA_FOR = {}
+_MEGA_FOR = {sh: mega_id(a, b) for sh, (a, b, _n) in MEGA_NAMED.items()}
+_MEGA_NAME = {mega_id(a, b): n for a, b, n in MEGA_NAMED.values()}
+_MEGA_SHAPE = {mid: sh for sh, mid in _MEGA_FOR.items()}
 
 
 def _mega_for(shape):
-    """The one mega form of a giant attack: of the pairs of fused forms that make it, the one whose two
-    elements have been used least by the others, so the six are as varied as can be."""
-    if not _MEGA_FOR:
-        pairs = list(itertools.combinations(FIRST_FUSIONS, 2))     # (the first sixteen: the six stay the same)
-        used = {}
-        for sh in MEGA_SHAPES:
-            options = [(a, b) for a, b in pairs if _mega_shape(mega_id(a, b)) == sh]
-            if not options:
-                continue
-
-            def score(ab):
-                ea, eb = FUSIONS[ab[0]]['element'], FUSIONS[ab[1]]['element']
-                return (used.get(ea, 0) + used.get(eb, 0) + (2 if ea == eb else 0), options.index(ab))
-            a, b = min(options, key=score)
-            _MEGA_FOR[sh] = mega_id(a, b)
-            for e in (FUSIONS[a]['element'], FUSIONS[b]['element']):
-                used[e] = used.get(e, 0) + 1
+    """The one mega form of a giant attack."""
     return _MEGA_FOR.get(shape)
 
 
 def merge_form(f):
-    """What a form in an older save is now: a fused form folded into the one kept for its attack, and
-    a mega form into the one for its giant attack."""
+    """What a form in an older save is now: a fused form that's gone becomes the one its pair of base
+    forms makes now, and a mega form becomes the one for its giant attack."""
     if is_mega(f):
-        return _mega_for(_mega_shape(f)) or f
-    return MERGED.get(f, f)
+        return f if f in _MEGA_SHAPE else _mega_for(_mega_shape(f)) or f
+    if f in FUSIONS or f not in _PARENTS:
+        return f
+    return fusion_of(*_PARENTS[f])
 
 
 def is_mega(form):
@@ -464,11 +456,11 @@ def register_mega(mid):
         return MEGAS[mid]
     a, b = mid[5:].split('|')
     fa, fb = FUSIONS[a], FUSIONS[b]
-    shape = _mega_shape(mid)
+    shape = _MEGA_SHAPE.get(mid) or _mega_shape(mid)
     ea, eb = fa['element'], fb['element']
     elems = (ea, eb) if ea != eb else (ea, 'heavy' if ea != 'heavy' else 'stun')
     na, nb = fa['name'], fb['name']
-    name = _squash(na[:(len(na) + 1) // 2] + nb[len(nb) // 2:])[:9]
+    name = _MEGA_NAME.get(mid) or _squash(na[:(len(na) + 1) // 2] + nb[len(nb) // 2:])[:9]
     m = {'parents': (a, b), 'name': name, 'shape': shape, 'elements': elems,
          'attack': f"{ELEMENTS[elems[0]][0]}-{ELEMENTS[elems[1]][0]} {MEGA_SHAPES[shape][1]}",
          'label': MEGA_SHAPES[shape][0],
@@ -496,21 +488,23 @@ def register_mega(mid):
 
 
 def mega_of(a, b):
-    """The mega form two fused forms make: the one for the giant attack their pair leads to."""
-    mid = _mega_for(_mega_shape(mega_id(a, b))) or mega_id(a, b)
+    """The mega form two fused forms make: its own, if the pair is one of the six, or else the one for
+    the giant attack their pair leads to."""
+    mid = mega_id(a, b)
+    mid = mid if mid in _MEGA_SHAPE else _mega_for(_mega_shape(mid))
     register_mega(mid)
     return mid
 
 
 # ---------------------------------------------------------------------------- the corrupted form
 # A special form, not a fusion: the Fusion Machine makes it when you fuse a form with itself (it
-# glitches). Its glitch wave corrupts enemies; corrupted enemies glitch and hurt, and when one is
-# beaten the corruption jumps to its neighbours.
+# glitches). Its glitch wave corrupts enemies; corrupted enemies glitch and hurt for a while, and when
+# one the wave corrupted is beaten, the corruption jumps to its neighbours (just the once).
 CORRUPT = 'corrupt'
 ELEMENTS[CORRUPT] = ("GLITCH", "AND CORRUPTS THEM", (220, 70, 255))
 NAMES[CORRUPT] = 'CORRUPTED'
-STRENGTHS[CORRUPT] = ("GLITCHY", "+1 DAMAGE, ONE HIT IN THREE GLITCHES RIGHT THROUGH YOU, AND ENEMIES THAT "
-                      "TOUCH YOU GET CORRUPTED.", {'power': 1, 'dodge': 0.33, 'thorns': 1})
+STRENGTHS[CORRUPT] = ("GLITCHY", "ONE HIT IN FIVE GLITCHES RIGHT THROUGH YOU, AND ENEMIES THAT TOUCH YOU GET "
+                      "CORRUPTED.", {'dodge': 0.2, 'thorns': 1})
 ATTACKS[CORRUPT] = "GLITCH WAVE"
-CORRUPT_DESC = ("A JAGGED WAVE OF STATIC SPREADS OUT AROUND YOU AND CORRUPTS EVERY ENEMY IT TOUCHES. CORRUPTED "
-                "ENEMIES GLITCH AND HURT, AND WHEN ONE IS BEATEN THE CORRUPTION JUMPS TO ITS NEIGHBOURS.")
+CORRUPT_DESC = ("A JAGGED WAVE OF STATIC SPREADS OUT AROUND YOU AND CORRUPTS THE ENEMIES IT TOUCHES. CORRUPTED "
+                "ENEMIES GLITCH AND HURT FOR A WHILE, AND WHEN ONE IS BEATEN THE CORRUPTION JUMPS TO ITS NEIGHBOURS.")

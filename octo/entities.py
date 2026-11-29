@@ -27,7 +27,7 @@ SLAP_AIM_RANGE = 32      # px between centres: about the slap's real reach
 PLAYER_HIT_KINDS = {'ink', 'slap', 'zap', 'ice', 'wisp', 'spike', 'glow', 'bubble', 'bomb', 'thorns',
                     'hail', 'whip', 'roll', 'quake', 'lantern', 'whirl', 'trap', 'chain', 'nova', 'shell',
                     'star', 'mine', 'boulder', 'beam', 'orb', 'rain',
-                    'geyser', 'harpoon', 'saw', 'spray', 'sonar', 'mortar', 'swarm', 'grab', 'glitch'}
+                    'harpoon', 'saw', 'mortar', 'grab', 'glitch'}
 INK_AIM_RANGE = 200      # px: ink homes its launch angle on enemies this close (on screen)
 
 
@@ -195,12 +195,12 @@ class Player(Entity):
             # Corrupted's glitch wave: a square of static spreads out and corrupts every enemy it passes
             game.shots.append(GlitchWave(cx, cy))
             game.glitch_t = max(getattr(game, 'glitch_t', 0), 8)
-            self.shoot_cd = 55
+            self.shoot_cd = 80
             self.attack_t = 10
             sound.play('glitch')
             return
-        if self.mood in forms.FUSIONS or self.mood in forms.OWN_SHAPE:
-            self.fusion_attack(game, cx, cy)
+        if self.mood in forms.FUSIONS or self.mood in forms.OWN_SHAPE or forms.is_mega(self.mood):
+            self.fusion_attack(game, cx, cy)            # (fused, the newer base forms', and mega attacks)
             return
         if self.mood == 'bubble':
             # bubble shield: nothing can hurt Octo for a few seconds, and it shoves enemies away
@@ -281,6 +281,7 @@ class Player(Entity):
         if self.mood in forms.FUSIONS:
             f = forms.FUSIONS[self.mood]
             self.cast(game, f['shape'], f['element'], cx, cy)
+            self.shoot_cd = int(self.shoot_cd * forms.FUSED_RECHARGE)       # (fused forms recharge faster)
         else:
             self.cast(game, forms.OWN_SHAPE[self.mood], forms.OWN_ELEMENT.get(self.mood), cx, cy)
 
@@ -414,16 +415,6 @@ class Player(Entity):
             game.shots.append(Boulder(cx, cy, dx, dy, elem))
             self.shoot_cd = 50
             sound.play('shut')
-        elif shape == 'geyser':
-            seen = [e for e in game.enemies if e.active and game.view_rect.colliderect(e.rect)]
-            seen.sort(key=lambda e: math.hypot(e.rect.centerx - cx, e.rect.centery - cy))
-            for i, e in enumerate(seen[:3]):
-                game.shots.append(GeyserSpout(e, e.rect.centerx, e.rect.bottom - 2, delay=i * 5, elem=elem))
-            if not seen:
-                dx, dy = DIRS[self.facing]
-                game.shots.append(GeyserSpout(None, cx + dx * 34, cy + 6 + dy * 34, elem=elem))
-            self.shoot_cd = 60
-            sound.play('bubble')
         elif shape == 'harpoon':
             if any(isinstance(s, Harpoon) for s in game.shots):
                 sound.play('nope')
@@ -443,18 +434,6 @@ class Player(Entity):
             game.shots.append(SawBlade(cx, cy, dx, dy, elem))
             self.shoot_cd = 30
             sound.play('saw')
-        elif shape == 'spray':
-            dx, dy = self.aim(game, cx, cy)
-            base = math.atan2(dy, dx)
-            for i in range(10):
-                game.shots.append(SprayDrop(self, base + (-0.14, 0.0, 0.14, 0.07, -0.07)[i % 5], i * 3, i, elem))
-            self.shoot_cd = 50
-            sound.play('ink')
-        elif shape == 'sonar':
-            dx, dy = self.aim(game, cx, cy, 120)
-            game.shots.append(SonarBlast(cx, cy, math.atan2(dy, dx), elem))
-            self.shoot_cd = 50
-            sound.play('sonar')
         elif shape == 'mortar':
             target = game.nearest_enemy((cx, cy), 170)
             if target:
@@ -465,14 +444,6 @@ class Player(Entity):
             game.shots.append(MortarShell(cx, cy, tx, ty, elem))
             self.shoot_cd = 55
             sound.play('shoot')
-        elif shape == 'swarm':
-            if any(isinstance(s, SwarmFish) for s in game.shots):
-                sound.play('nope')
-                return
-            for i in range(6):
-                game.shots.append(SwarmFish(self, i, elem))
-            self.shoot_cd = 60
-            sound.play('bubble')
         elif shape == 'grab':
             near = [e for e in game.enemies if e.active and math.hypot(e.rect.centerx - cx, e.rect.centery - cy) < 84]
             near.sort(key=lambda e: math.hypot(e.rect.centerx - cx, e.rect.centery - cy))
@@ -1009,7 +980,7 @@ class Enemy(Entity):
                     return
         if getattr(self, 'corrupt', 0):            # Corrupted: it glitches, and now and then that hurts
             self.corrupt -= 1
-            if self.corrupt % 40 == 0:
+            if self.corrupt % CORRUPT_TICK == 0:
                 self.hurt_t = 0
                 self.hit(game, 1, 'corrupt', (self.rect.centerx, self.rect.bottom))
                 game.effects.append(Particle(self.rect.centerx + random.uniform(-4, 4), self.rect.top, 0, -0.4,
@@ -1119,7 +1090,7 @@ class Enemy(Entity):
         sound.play('die')
         game.effects.append(Puff(self.x, self.y))
         game.drop_loot(self.rect.center)
-        if getattr(self, 'corrupt', 0):            # the corruption jumps to its neighbours
+        if getattr(self, 'corrupt', 0) and getattr(self, 'corrupt_spreads', False):   # it jumps to its neighbours
             game.shots.append(GlitchWave(*self.rect.center, max_r=48, dmg=0))
 
     def image(self):
@@ -4363,63 +4334,23 @@ class Boulder(Entity):
 
 
 # ===========================================================================
-# The eight newer fused attacks, and Corrupted's glitch wave
+# The newer fused attacks, and Corrupted's glitch wave
 # ===========================================================================
 GLITCH_COLS = ((255, 50, 220), (60, 240, 255), (255, 255, 255))
 
 
-def corrupt(e, frames=240):
-    """Corrupt an enemy: it glitches, and every so often the glitch hurts it (Enemy.update), and
-    when it's beaten the corruption spreads (Enemy.die)."""
+CORRUPT_TICK = 60          # frames between the glitch's hurts
+
+
+def corrupt(e, frames=180, spread=True):
+    """Corrupt an enemy: it glitches, and every so often the glitch hurts it (Enemy.update); bosses
+    shake it off twice as fast. If it's beaten while corrupted by the glitch wave itself (spread), the
+    corruption jumps on to its neighbours (Enemy.die), but they don't pass it on again."""
     if e.active:
+        if getattr(e, 'boss', False):
+            frames //= 2
         e.corrupt = max(getattr(e, 'corrupt', 0), frames)
-
-
-class GeyserSpout(Entity):
-    """Geyser: water bubbles up under an enemy (following it about), then a spout bursts up out of
-    the sea floor beneath it."""
-    WAIT, BURST = 16, 20
-
-    def __init__(self, target, x, y, delay=0, elem=None):
-        super().__init__(x, y)
-        self.target = target
-        self.t = -delay
-        self.elem = elem
-        self.col = forms.ELEMENTS.get(elem, (0, 0, (170, 225, 255)))[2]
-
-    @property
-    def rect(self):
-        return pygame.Rect(round(self.x) - 11, round(self.y) - 14, 22, 20)
-
-    def update(self, game):
-        self.t += 1
-        e = self.target
-        if 0 <= self.t < self.WAIT and e is not None and e.active:
-            self.x, self.y = e.rect.centerx, e.rect.bottom - 2
-        if self.t == self.WAIT:
-            sound.play('whoosh')
-            for o in list(game.enemies):
-                if o.active and self.rect.colliderect(o.rect):
-                    strike(game, o, 2, 'geyser', (self.x, self.y + 8), self.elem)
-            for i in range(10):
-                a = i / 10 * math.tau
-                game.effects.append(Particle(self.x, self.y - 6, math.cos(a) * 1.4, math.sin(a) * 0.7 - 1.2,
-                                             (220, 245, 255), 20, grav=0.08))
-        if self.t > self.WAIT + self.BURST:
-            self.dead = True
-
-    def draw(self, surf, ox=0, oy=0):
-        if self.t < 0:
-            return
-        x, y = round(self.x) + ox, round(self.y) + oy
-        if self.t < self.WAIT:
-            r = 3 + self.t * 0.4
-            pygame.draw.ellipse(surf, (200, 240, 255), (x - r, y - r * 0.5, r * 2, r), 1)
-            return
-        k = min(1.0, (self.t - self.WAIT) / self.BURST)
-        h = int(28 * math.sin(k * math.pi))
-        pygame.draw.rect(surf, (150, 210, 250), (x - 3, y - h, 6, h))
-        pygame.draw.circle(surf, (240, 250, 255), (x, y - h), 4)
+        e.corrupt_spreads = spread or getattr(e, 'corrupt_spreads', False)
 
 
 class Harpoon(Entity):
@@ -4547,87 +4478,6 @@ class SawBlade(Entity):
         pygame.draw.circle(surf, self.col, (cx, cy), 2)
 
 
-class SprayDrop(Entity):
-    """Spray: one pellet of a rapid stream of ink, squirted from wherever Octo is when its turn comes."""
-    hb = (0, 0, 4, 4)
-    who = 'shot'
-
-    def __init__(self, owner, ang, wait, i=0, elem=None):
-        super().__init__(-100, -100)
-        self.owner, self.ang, self.wait, self.i = owner, ang, wait, i
-        self.life = 32
-        self.live = False
-        self.elem = elem
-        self.col = forms.ELEMENTS.get(elem, (0, 0, (90, 70, 200)))[2]
-
-    def update(self, game):
-        if not self.live:
-            self.wait -= 1
-            if self.wait > 0:
-                return
-            cx, cy = self.owner.rect.center
-            self.x, self.y = cx - 2 + math.cos(self.ang) * 9, cy - 2 + math.sin(self.ang) * 9
-            self.live = True
-            if self.i % 3 == 2:
-                sound.play('shoot')
-        self.x += math.cos(self.ang) * 4.8
-        self.y += math.sin(self.ang) * 4.8
-        self.life -= 1
-        if self.life <= 0 or game.level.blocked(self.rect, 'shot'):
-            self.dead = True
-            return
-        for e in list(game.enemies):
-            if e.active and self.rect.inflate(4, 4).colliderect(e.rect):
-                strike(game, e, 2, 'spray', self.rect.center, self.elem)
-                self.dead = True
-                return
-
-    def draw(self, surf, ox=0, oy=0):
-        if not self.live:
-            return
-        cx, cy = self.rect.centerx + ox, self.rect.centery + oy
-        pygame.draw.circle(surf, self.col, (cx, cy), 2)
-        surf.set_at((cx - 1, cy - 1), (255, 255, 255))
-
-
-class SonarBlast:
-    """Sonar: three waves of sound sweep out in a cone ahead of Octo. Each enemy in the cone is hit
-    once, by the first wave to reach it."""
-    HALF, REACH, SPEED, GAP = 0.6, 104, 4.4, 20
-
-    def __init__(self, x, y, ang, elem=None):
-        self.x, self.y, self.ang = x, y, ang
-        self.t = 0
-        self.hit = set()
-        self.dead = False
-        self.elem = elem
-        self.col = forms.ELEMENTS.get(elem, (0, 0, (170, 230, 255)))[2]
-
-    def radii(self):
-        return [r for r in (self.t * self.SPEED - i * self.GAP for i in range(3)) if 8 <= r <= self.REACH]
-
-    def update(self, game):
-        self.t += 1
-        rs = self.radii()
-        for e in list(game.enemies):
-            if not e.active or e in self.hit:
-                continue
-            ex, ey = e.rect.center
-            d = math.hypot(ex - self.x, ey - self.y)
-            rel = (math.atan2(ey - self.y, ex - self.x) - self.ang + math.pi) % math.tau - math.pi
-            if abs(rel) < self.HALF + 8 / max(d, 8) and any(abs(d - r) < 9 for r in rs):
-                self.hit.add(e)
-                strike(game, e, 2, 'sonar', (self.x, self.y), self.elem)
-        if self.t * self.SPEED - 2 * self.GAP > self.REACH:
-            self.dead = True
-
-    def draw(self, surf, ox=0, oy=0):
-        for r in self.radii():
-            pts = [(self.x + ox + math.cos(self.ang + a) * r, self.y + oy + math.sin(self.ang + a) * r)
-                   for a in (-self.HALF + i * self.HALF / 4 for i in range(9))]
-            pygame.draw.lines(surf, self.col, False, pts, 2)
-
-
 class MortarShell:
     """Mortar: a big fizzing bomb lobbed high over walls; it bursts on whatever is where it lands
     (a red ring on the floor shows where), cracking rock like a bomb."""
@@ -4672,77 +4522,6 @@ class MortarShell:
         pygame.draw.ellipse(surf, (0, 0, 20), (x - 4, y - 2, 8, 4))
         pygame.draw.circle(surf, (40, 40, 50), (x, round(y - self.z)), 5)
         pygame.draw.circle(surf, self.col, (x + 2, round(y - self.z) - 5), 1)
-
-
-class SwarmFish(Entity):
-    """Swarm: one of a school of little fish that dart round the nearest enemies, nibbling them (the
-    school spreads out: no more than three go after one enemy if there are others)."""
-    hb = (0, 0, 5, 4)
-    who = 'shot'
-    LIFE = 210
-
-    def __init__(self, owner, i, elem=None):
-        cx, cy = owner.rect.center
-        super().__init__(cx - 2, cy - 2)
-        self.owner, self.i = owner, i
-        a = i / 6 * math.tau
-        self.vx, self.vy = math.cos(a) * 2.4, math.sin(a) * 2.4
-        self.life = self.LIFE
-        self.target = None
-        self.bite = 12 + i * 3
-        self.elem = elem
-        self.col = forms.ELEMENTS.get(elem, (0, 0, (255, 160, 80)))[2]
-
-    def update(self, game):
-        self.life -= 1
-        if self.life <= 0:
-            self.dead = True
-            return
-        if self.bite:
-            self.bite -= 1
-        cx, cy = self.rect.center
-        if self.target is not None and not self.target.active:
-            self.target = None
-        if self.target is None and self.life % 6 == self.i % 6:
-            self.target = self._pick(game, cx, cy)
-        if self.target is not None:
-            tx, ty = self.target.rect.center
-            a = self.life * 0.16 + self.i * 1.05
-            gx, gy = tx + math.cos(a) * 8, ty + math.sin(a) * 6
-        else:
-            ox, oy = self.owner.rect.center
-            a = self.life * 0.09 + self.i * 1.05
-            gx, gy = ox + math.cos(a) * 16, oy + math.sin(a) * 11
-        dx, dy = gx - cx, gy - cy
-        d = math.hypot(dx, dy) or 1
-        self.vx += (dx / d * 2.8 - self.vx) * 0.2
-        self.vy += (dy / d * 2.8 - self.vy) * 0.2
-        self.x += self.vx
-        self.y += self.vy
-        e = self.target
-        if e is not None and not self.bite and self.rect.inflate(6, 6).colliderect(e.rect):
-            self.bite = 26
-            strike(game, e, 1, 'swarm', self.rect.center, self.elem)
-
-    def _pick(self, game, cx, cy):
-        busy = {}
-        for s in game.shots:
-            if isinstance(s, SwarmFish) and s.target is not None:
-                busy[s.target] = busy.get(s.target, 0) + 1
-        best = None
-        for e in game.enemies:
-            if e.active and game.view_rect.colliderect(e.rect):
-                d = math.hypot(e.rect.centerx - cx, e.rect.centery - cy) + (60 if busy.get(e, 0) >= 3 else 0)
-                if d < 220 and (best is None or d < best[0]):
-                    best = (d, e)
-        return best[1] if best else None
-
-    def draw(self, surf, ox=0, oy=0):
-        cx, cy = self.rect.centerx + ox, self.rect.centery + oy
-        f = 1 if self.vx >= 0 else -1
-        pygame.draw.ellipse(surf, self.col, (cx - 3, cy - 2, 6, 4))
-        pygame.draw.polygon(surf, self.col, [(cx - 3 * f, cy), (cx - 5 * f, cy - 2), (cx - 5 * f, cy + 2)])
-        surf.set_at((cx + f, cy - 1), (20, 20, 30))
 
 
 class GrabTentacle:
@@ -4798,7 +4577,7 @@ class GlitchWave:
     """Corrupted Octo's glitch wave: a jagged square of static spreads out and corrupts every enemy
     it passes. A small one (no damage) carries the corruption on when a corrupted enemy is beaten."""
 
-    def __init__(self, cx, cy, max_r=88, dmg=2):
+    def __init__(self, cx, cy, max_r=64, dmg=1):
         self.x, self.y = cx, cy
         self.r = 4.0
         self.max_r, self.dmg = max_r, dmg
@@ -4817,7 +4596,7 @@ class GlitchWave:
                     if self.dmg:
                         strike(game, e, self.dmg, 'glitch', (self.x, self.y), 'corrupt')
                     else:
-                        corrupt(e)
+                        corrupt(e, spread=False)
         if self.r > self.max_r:
             self.dead = True
 

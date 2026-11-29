@@ -1043,7 +1043,7 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home):
         return [f for f in self.player.forms if f in forms.FUSIONS]
 
     def mega_awake(self):
-        # once it has woken it stays awake (there are more fusions now than when some saves woke it)
+        # once it has woken it stays awake (the number of fusions has changed since some saves woke it)
         return bool(self.flags.get('mega_woke')) or len(self.fusions_made()) >= len(forms.FUSIONS)
 
     def talk_mega(self):
@@ -2100,7 +2100,9 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home):
             x0 = int(max(gx * HI, min(gx * HI + gw - w, cx - w / 2)))
             y0 = int(max(0, min(gh - h, cy - h / 2)))
             part = win.subsurface((x0, y0, w, h)).copy()
-            pygame.transform.smoothscale(part, (gw, gh), win.subsurface((gx * HI, 0, gw, gh)))
+            # (scaled on its own, then put in place: scaling it straight into that part of the window put
+            # it in the wrong spot in the browser, when a phone's side panels make the window wider)
+            win.blit(pygame.transform.smoothscale(part, (gw, gh)), (gx * HI, 0))
         if getattr(self, 'dive', None):                 # changing scene: diving through into the next
             self.dive.apply(win.subsurface((gx * HI, 0, SCREEN_W * HI, SCREEN_H * HI)))
             if self.dive.done:
@@ -2881,8 +2883,8 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home):
                 thorns = p.stat('thorns', 0)
                 if thorns and not e.hurt_t:
                     e.hit(self, thorns, 'thorns', p.rect.center)
-                    if p.mood == forms.CORRUPT:           # Corrupted's touch corrupts
-                        corrupt(e)
+                    if p.mood == forms.CORRUPT:           # Corrupted's touch corrupts (it doesn't jump on)
+                        corrupt(e, spread=False)
                 if not (p.stat('stingproof', 0) and isinstance(e, (Jelly, Urchin))):
                     p.hurt(self, e.damage, e.rect.center)
         for s in self.shots:

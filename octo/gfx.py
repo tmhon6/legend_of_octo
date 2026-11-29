@@ -116,12 +116,8 @@ def _pal(k, B, H, D, P, e, c, m=None):
 OCTO_PAL.update({
     'stormy': _pal((20, 40, 90), (110, 170, 240), (220, 240, 255), (70, 110, 200), (255, 240, 120),
                    (10, 20, 60), (180, 230, 255)),
-    'whippy': _pal((10, 6, 40), (80, 60, 190), (150, 140, 240), (50, 36, 130), (30, 220, 220),
-                   (0, 0, 20), (150, 110, 255)),
     'prickly': _pal((100, 30, 30), (250, 120, 110), (255, 200, 180), (200, 70, 70), (255, 240, 140),
                     (60, 0, 0), (255, 90, 140), (255, 230, 170)),
-    'quaky': _pal((50, 30, 10), (160, 110, 60), (220, 180, 120), (110, 70, 30), (250, 170, 60),
-                  (30, 10, 0), (200, 90, 50), (240, 210, 160)),
     'wispy': _pal((20, 60, 50), (150, 240, 200), (230, 255, 240), (90, 190, 150), (255, 250, 180),
                   (10, 40, 30), (200, 255, 220)),
     'breezy': _pal((20, 70, 80), (120, 220, 220), (220, 255, 255), (70, 170, 180), (250, 250, 255),
@@ -164,16 +160,10 @@ OCTO_PAL.update({
 # magenta and cyan glitches (its tentacle tips, mouth and a scan line across its head)
 OCTO_PAL['corrupt'] = _pal((12, 0, 24), (58, 28, 92), (116, 74, 176), (32, 14, 54), (255, 50, 210),
                            (255, 40, 80), (60, 240, 255), (255, 70, 220))
-# some of the eight newer fused forms, coloured by hand (the rest are blended from their parents)
+# two of the newer fused forms, coloured by hand (the rest are blended from their parents)
 OCTO_PAL.update({
-    'gushy': _pal((10, 60, 80), (80, 200, 230), (200, 245, 255), (40, 140, 180), (240, 250, 255),
-                  (10, 30, 50), (255, 160, 200)),
     'hooky': _pal((10, 30, 50), (50, 110, 150), (130, 190, 220), (30, 70, 110), (255, 110, 160),
                   (0, 10, 30), (180, 220, 255)),
-    'shouty': _pal((70, 10, 10), (230, 70, 60), (255, 170, 150), (160, 40, 40), (255, 250, 150),
-                   (40, 0, 0), (255, 120, 90), (255, 220, 200)),
-    'fishy': _pal((10, 60, 40), (90, 210, 150), (190, 250, 210), (50, 150, 100), (150, 230, 80),
-                  (0, 40, 20), (255, 160, 120)),
     'grabby': _pal((60, 10, 60), (190, 80, 180), (240, 170, 235), (130, 40, 130), (190, 235, 255),
                    (30, 0, 30), (255, 150, 220), (255, 220, 250)),
 })
@@ -295,7 +285,7 @@ def _octo_face(rows, mood, facing):
         mood = 'mad' if {'mad', 'spiky', 'stony'} & {a, b} else 'ghost' if 'ghost' in (a, b) else 'blue'
         if mood == 'ghost':
             return _octo_face(rows, 'ghost', facing)
-    if mood in ('spiky', 'prickly', 'quaky', 'stony', 'magnet', 'shouty', 'grabby', 'bomby'):
+    if mood in ('spiky', 'prickly', 'stony', 'magnet', 'grabby', 'bomby'):
         mood = 'mad'
     for i, x0 in enumerate(eyes):
         if mood != 'mad':

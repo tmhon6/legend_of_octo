@@ -794,40 +794,9 @@ def _boss_aura(c, o):
 
 
 # ======================================================================
-# the eight newer fused attacks, and Corrupted's glitch wave
+# the newer fused attacks, and Corrupted's glitch wave
 # ======================================================================
 GLITCH = ((255, 50, 220), (60, 240, 255), (255, 255, 255))
-
-
-def _geyser(c, o):
-    """Water bubbling up under an enemy, then a spout bursting up out of the floor."""
-    if o.t < 0:
-        return
-    x, y = o.x, o.y
-    if o.t < o.WAIT:
-        k = o.t / o.WAIT
-        px, py = c.at(x, y)
-        _put_ring(c, px, py, (5 + 7 * k) * HI, max(1, HI // 2 + 1), (220, 245, 255), 120 + 100 * k)
-        for i in range(3):
-            f = (k * 1.5 + i / 3) % 1
-            bx, by = c.at(x + math.sin(i * 2.1 + o.t * 0.4) * 4, y, f * 12)
-            img = hifi.bubble(max(2, int((1.2 + 0.6 * (i % 2)) * HI)))
-            c.hr.blit(img, (round(bx - img.get_width() / 2), round(by - img.get_height() / 2)))
-        return
-    k = min(1.0, (o.t - o.WAIT) / o.BURST)
-    top = 34 * math.sin(k * math.pi) ** 0.6
-    c.shadow(x, y, 14, fly=0, a=70)
-    for i in range(10):
-        f = i / 9
-        w = (4.6 - 1.8 * f) * (0.9 + 0.15 * math.sin(o.t * 0.7 + i))
-        px, py = c.at(x + math.sin(o.t * 0.35 + i * 0.9) * 0.9 * f, y, top * f)
-        c.ball((150, 210, 250), px, py, w, alpha=200)
-    for i in range(5):                                       # froth on top
-        a = i / 5 * TAU + o.t * 0.25
-        px, py = c.at(x + math.cos(a) * 3.2, y + math.sin(a) * 1.4, top + 1.5)
-        c.ball((245, 252, 255), px, py, 2.0)
-    if isinstance(o.elem, str) and o.elem in forms.ELEMENTS:
-        c.glow(o.col, *c.at(x, y, top * 0.6), 9)
 
 
 def _harpoon_spr(d):
@@ -878,28 +847,6 @@ def _saw(c, o):
     c.put(art(('saw', step, col), lambda: _saw_spr(step, col), 2.0, ball=False, yaw=0.2), *c.at(x, y))
 
 
-def _spray(c, o):
-    if not o.live:
-        return
-    x, y = o.rect.center
-    c.shadow(x, y, 4, a=40)
-    px, py = c.at(x, y)
-    c.glow(o.col, px, py, 5)
-    c.ball(o.col, px, py, 2.6)
-    c.ball((255, 255, 255), px - 0.8 * HI, py - 0.8 * HI, 0.8)
-
-
-def _sonar(c, o):
-    """Arcs of sound sweeping out in a cone, thinning as they go."""
-    for r in o.radii():
-        k = r / o.REACH
-        pts = [c.at(o.x + math.cos(o.ang + a) * r, o.y + math.sin(o.ang + a) * r)
-               for a in (-o.HALF + i * o.HALF / 6 for i in range(13))]
-        w = max(0.5, 2.2 * (1 - k))
-        c.lines(_dark(o.col, 0.7), pts, w + 0.8)
-        c.lines(_light(o.col, 0.5), pts, w)
-
-
 def _mortar(c, o):
     """The bomb up in its arc, its shadow on the floor, and a red ring where it will land."""
     k = min(1.0, o.t / o.FLIGHT)
@@ -911,26 +858,6 @@ def _mortar(c, o):
     c.put(art(('bomb', lit), lambda: gfx.SPR['items']['bomb_lit' if lit else 'bomb'], 3.4), px, py)
     if lit:
         c.glow((255, 120, 60), px, py - 5 * HI, 6)
-
-
-def _fish_spr(col, f):
-    s = _canvas(8, 5)
-    dark = _dark(col, 0.6)
-    pygame.draw.ellipse(s, dark, (1, 0, 7, 5))
-    pygame.draw.ellipse(s, col, (2, 1, 5, 3))
-    for p in ((0, 0), (0, 4), (1, 1), (1, 3), (1, 2)):               # the tail
-        s.set_at(p, dark)
-    s.set_at((6, 2), (20, 20, 30))                                   # an eye
-    s.set_at((4, 1), _light(col, 0.6))
-    return s if f > 0 else pygame.transform.flip(s, True, False)
-
-
-def _fish(c, o):
-    x, y = o.rect.center
-    c.shadow(x, y, 5, a=40)
-    f = 1 if o.vx >= 0 else -1
-    col = _q(o.col)
-    c.put(art(('fish', col, f), lambda: _fish_spr(col, f), 2.2, yaw=0.25 * f), *c.at(x, y))
 
 
 def _grab(c, o):
@@ -986,8 +913,7 @@ DRAW = {
     'InkCloud': _inkcloud, 'JetInk': _jetink,
     'BossOrb': _boss_orb, 'Warn': _warn, 'Strike': _strike, 'Shock': _shock, 'BossAura': _boss_aura,
 }
-DRAW.update({'GeyserSpout': _geyser, 'Harpoon': _harpoon, 'SawBlade': _saw, 'SprayDrop': _spray,
-             'SonarBlast': _sonar, 'MortarShell': _mortar, 'SwarmFish': _fish, 'GrabTentacle': _grab,
+DRAW.update({'Harpoon': _harpoon, 'SawBlade': _saw, 'MortarShell': _mortar, 'GrabTentacle': _grab,
              'GlitchWave': _glitchwave})
 FLOOR = ('Warn', 'Shock', 'BossAura')           # drawn on the floor, under everything standing there
 
@@ -1022,11 +948,11 @@ def ground(o):
         return o.owner.rect.centerx, o.owner.rect.bottom + 0.5
     if n == 'RainCloud':
         return o.x + 12, o.owner.rect.bottom + 0.5
-    if n in ('Hail', 'InkCloud', 'GeyserSpout', 'MortarShell'):
+    if n in ('Hail', 'InkCloud', 'MortarShell'):
         return o.x, o.y
     if n == 'GrabTentacle':                       # (just in front of the enemy it wraps round)
         return o.x, o.y + 1
-    if n in ('SonarBlast', 'GlitchWave'):
+    if n == 'GlitchWave':
         return o.x, o.y + KZ * FLY
     if n == 'Puff':
         return o.x + 8, o.y + 14
