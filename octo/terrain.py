@@ -260,7 +260,7 @@ class _MountainModel:
         cx, cy, r, hgt, volcano, tiles = self.peak
         KX, KZ = props3d.KX, props3d.KZ
         S = HI
-        R, Hp = r * TILE * 1.05, hgt * TILE * 0.78
+        R, Hp = r * TILE * 0.95, hgt * TILE * 0.78                # (its foot stays on its own rock)
         xs, ys = [t[0] for t in tiles], [t[1] for t in tiles]
         fx, fy = min(xs) * TILE, min(ys) * TILE                  # the footprint's top left (the anchor)
         mx, my = (cx + 0.5) * TILE, (cy + 0.5) * TILE
@@ -369,8 +369,9 @@ def add_props(props3d, theme_of):
         xs, ys = [t[0] for t in tiles], [t[1] for t in tiles]
         theme = theme_of(peak[0], peak[1])
         key = f'mountain{i}'
-        props3d.PROPS.append(props3d.Prop(key, min(xs) * TILE, min(ys) * TILE, (max(xs) + 1 - min(xs)) * TILE,
-                                          (max(ys) + 1 - min(ys)) * TILE,
-                                          builder=lambda pk=peak, th=theme: _MountainModel(pk, th)))
+        prop = props3d.Prop(key, min(xs) * TILE, min(ys) * TILE, (max(xs) + 1 - min(xs)) * TILE,
+                            (max(ys) + 1 - min(ys)) * TILE, builder=lambda pk=peak, th=theme: _MountainModel(pk, th))
+        prop.base = (peak[1] + 0.5) * TILE      # (sorted by its middle: whoever stands south of it is in front)
+        props3d.PROPS.append(prop)
         for t in tiles:
             props3d.FLAT.add(tuple(t))
