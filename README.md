@@ -82,6 +82,7 @@ In the browser, saves go to the browser's local storage instead of `savegame.jso
 | H                  | Wardrobe: pick a hat and the ink jet's colour       |
 | Q                  | Journal: side quests, score and milestones, the leaderboard, the bestiary, extras (←/→ switch tabs) |
 | R (in the pause menu) | Pebble the snail joins or leaves (two players)   |
+| O (in the pause menu) | Play on two computers: Pebble on another computer on the same Wi-Fi (in the browser) |
 | F11                | Fullscreen                                          |
 | F3                 | Show the frame rate                                 |
 
@@ -112,6 +113,20 @@ press R in the pause menu, wake him in his basket in Octo's house, or press a bu
 
 Octo keeps the arrow keys and W A S D. With Pebble playing, Octo changes form with X (Right Shift
 is Pebble's now).
+
+**On two computers.** In the browser, Pebble can be played from a second computer on the same
+Wi-Fi:
+1. On Octo's computer, pause and press **O**. A box shows a link: press **COPY LINK** and send it
+   to the other computer (by email or a message).
+2. Open the link on the other computer. It shows a reply code: press **COPY REPLY CODE** and send
+   that back.
+3. On Octo's computer, paste the reply code into the box (**PASTE**) and press **CONNECT**.
+
+Pebble joins, and the other computer shows the game. Pebble moves with the arrow keys or W A S D,
+spits slime with Space or Z, and spins in his shell with Shift or X. The two browsers connect
+straight to each other over the Wi-Fi (WebRTC): nothing goes through any server. The game's sound
+plays on Octo's computer. If the other computer closes its page, Pebble leaves; press O again for
+a new link.
 
 Pebble has his own three hearts. If he loses them he hides in his shell for a few seconds, then
 pops back out next to Octo, so only Octo can lose the game. He picks up pearls and hearts too, his
@@ -528,6 +543,7 @@ Saves from before scores existed are scored for the progress they've already mad
 * `decor3d.py`: the other worlds' things in 3D: trees, palms, bushes, cacti, crystals, ice, toadstools,
   bones, rock spires, statues, lamps and hedges
 * `terrain.py`, `terrain_data.py`: the Surface's land forms: the height of every tile (made by `tools/gen_terrain.py`), the cliff rule, and the shading, cliff faces, snow and 3D mountains
+* `link.py`, `../web/join.html`: playing on two computers: the link and reply codes, the game's picture sent to the other computer, and Pebble's keys sent back
 * `firstperson.py`: the first-person view: a raycaster over the tile map (walls cut from their own tile art, floors and fog), billboards for everything standing up, Octo's tentacles, and the steering and aiming
 * `scene3d.py`: the 3D layer of the world (drawn in depth order with Octo) and the portal animation
 * `attacks3d.py`: every attack in 3D: shots, slaps, rings, beams, bolts, whirlpools, bombs and sparks

@@ -126,6 +126,8 @@ def write_launcher(versions, dev):
         [v['tag'] for v in versions]))
     with open(os.path.join(SITE, 'index.html'), 'w') as f:
         f.write(page)
+    # the page the second computer opens to play Pebble (see octo/link.py)
+    shutil.copy(os.path.join(ROOT, 'web', 'join.html'), os.path.join(SITE, 'join.html'))
     # the launcher can be added to a phone's home screen too, and then opens full screen
     sys.path.insert(0, ROOT)
     import build_web

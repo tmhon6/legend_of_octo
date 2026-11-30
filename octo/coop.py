@@ -425,7 +425,7 @@ class Coop:
         if s is None:
             return
         move = self.p2_held[-1] if self.p2_held else None
-        s.update(self, move, self._joy_vec())
+        s.update(self, move, self._joy_vec() or self.link_vec())     # (a gamepad, or the other computer: link.py)
         self._lay_slime(s)
         if not s.resting:
             # stay on screen with Octo: pushed along at the edges, or brought back if left behind

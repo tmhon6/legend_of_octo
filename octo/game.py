@@ -30,6 +30,7 @@ from people import Citizen, LegendStatue
 from town import TownLife
 from scene3d import Scene3D
 from firstperson import FirstPersonGame, VIEW_KEYS
+from link import Link
 from coop import Coop
 from home import Home, HomeThing
 import coop
@@ -237,7 +238,7 @@ def tile_to_px(tx, ty):
     return tx * TILE + TILE / 2 - 8, ty * TILE + TILE / 2 - 8
 
 
-class Game(TownLife, Scene3D, Coop, Hud3D, Home, FirstPersonGame):
+class Game(TownLife, Scene3D, Coop, Hud3D, Home, FirstPersonGame, Link):
     def __init__(self):
         problems = [] if WEB else world.validate()     # a developer check: skipped in the browser to load faster
         if problems:
@@ -2433,6 +2434,8 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home, FirstPersonGame):
                 else:
                     self.coop_join()
                     self.say([coop.NAME + " WAKES UP AND SLIDES OVER TO PLAY!", coop.KEYS_HELP])
+            elif k == pygame.K_o:
+                self.link_open()                    # Pebble on another computer (link.py)
             elif k in (pygame.K_ESCAPE, pygame.K_q):
                 self.pause_press(2)                 # quit (saving first)
             elif k in (pygame.K_LEFT, pygame.K_a, pygame.K_UP, pygame.K_w):
@@ -2590,6 +2593,7 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home, FirstPersonGame):
     def update(self):
         self.t += 1
         self.touch.check_orientation()
+        self.link_poll()                        # Pebble on another computer (link.py)
         cursor = self.state in ('title', 'pause') and not self.touch.active    # (to click their buttons)
         if cursor != getattr(self, '_cursor', None):
             self._cursor = cursor
@@ -3836,10 +3840,12 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home, FirstPersonGame):
         box = pygame.Rect(24, HUD_H + 2, SCREEN_W - 48, 172)
         self.draw_box(scr, box)
         lines = ["PAUSED", "ARROWS/WASD  MOVE" + (" (PEBBLE: IJKL)" if self.coop else ""), "Z / SPACE    ATTACK / TALK / BUY",
-                 "X / 1-9      CHANGE FORM", "C            INK: LINE/BURST",
-                 "V            INK JET (DASH)", "B            BUBBLE BOMB", "T            WARP TO PORTALS",
-                 "M / Q        MAP / JOURNAL", "N / H        MUTE / HATS",
+                 "X / 1-9      CHANGE FORM", "C / V        INK STYLE / INK JET",
+                 "B / T        BUBBLE BOMB / WARP", "M / Q        MAP / JOURNAL", "N / H        MUTE / HATS",
+                 "E            FIRST PERSON VIEW",
                  "R            " + ("PEBBLE LEAVES" if self.coop else "PEBBLE JOINS (2P)")]
+        if WEB:
+            lines.append("O            PLAY ON 2 COMPUTERS")
         for i, l in enumerate(lines):
             gfx.text(scr, l, box.x + 10 if i else SCREEN_W // 2, box.y + 6 + i * 10,
                      (255, 220, 120) if i == 0 else (255, 255, 255), center=(i == 0))
