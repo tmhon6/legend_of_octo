@@ -95,7 +95,29 @@ def main():
     dev = {'label': git('describe', '--tags', '--always'), 'date': git('log', '-1', '--format=%cs'),
            'same': versions[0]['tag'] if same else None}
     write_launcher(versions, dev)
+    for where in [v['tag'] for v in versions] + ['dev']:
+        add_version_picker(where, versions, dev)
     print("site ready:", SITE)
+
+
+def add_version_picker(where, versions, dev):
+    """Put the version list (web/versions.js, with every version filled in) in a version's page, so
+    pressing V on its title screen can take you to any other version (old versions too: the cached
+    build is copied, then its copy here gets the list)."""
+    index = os.path.join(SITE, where, 'index.html')
+    if not os.path.exists(index):
+        return
+    with open(os.path.join(ROOT, 'web', 'versions.js')) as f:
+        js = f.read()
+
+    def data(v):
+        return json.dumps(v).replace('</', '<\\/')
+    js = js.replace('__VERSIONS__', data(versions)).replace('__DEV__', data(dev)).replace('__CURRENT__', data(where))
+    with open(index) as f:
+        page = f.read()
+    page = page.replace('</body>', '<script>\n' + js + '\n</script>\n</body>', 1)
+    with open(index, 'w') as f:
+        f.write(page)
 
 
 def write_launcher(versions, dev):

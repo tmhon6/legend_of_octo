@@ -6,6 +6,7 @@ full resolution so everything moves smoothly. The logo and Octo are 3D (draw_hif
 """
 import math
 import random
+import sys
 
 import pygame
 
@@ -13,6 +14,7 @@ import gfx
 from settings import AUTHOR, HI, SCREEN_H, SCREEN_W, VERSION
 
 W, H = SCREEN_W, SCREEN_H
+WEB = sys.platform == 'emscripten'
 FLOOR_Y = 192              # where the sand starts
 
 
@@ -466,6 +468,11 @@ class TitleScene:
                       W // 2, py - 10, (255, 255, 255), center=True)
         self._put(c, "BY " + AUTHOR, W // 2, H - 9, (150, 165, 200), center=True)
         self._put(c, VERSION.upper(), 4, H - 9, (100, 115, 150))
+        if WEB:                                 # the website's other versions (its page knows them)
+            hint = "V: VERSIONS"
+            hx = W - 4 - gfx.text_width(hint)
+            self._put(c, hint, hx, H - 9, (150, 175, 225))
+            self.versions_rect = pygame.Rect(hx - 2, H - 11, gfx.text_width(hint) + 4, 11)
 
     # stem, stem highlight, blade at the root, blade at the top, blade highlight, gas floats
     KELP_NEAR = ((30, 84, 44), (96, 160, 76), (38, 112, 54), (128, 186, 76), (176, 220, 116), (178, 168, 66))

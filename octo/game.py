@@ -2189,6 +2189,9 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home, FirstPersonGame, Link):
                     if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
                         self.pause_press(i)
             return
+        if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1 and self.state == 'title' and \
+                getattr(self.title_scene, 'versions_rect', None) and self.versions_click(ev.pos):
+            return
         if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1 and self.state == 'title':
             # clicking a menu item picks it; clicking anywhere else starts the highlighted one
             for i, r in enumerate(getattr(self.title_scene, 'menu_rects', [])):
@@ -2383,6 +2386,8 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home, FirstPersonGame, Link):
                 self.load_game()
                 if self.state == 'title':
                     self.dive = None
+            elif k == pygame.K_v:
+                self.open_versions()                 # (the page catches V itself, when it has the list)
         elif st == 'play':
             if k in ACTION_KEYS:
                 if self.try_talk():
@@ -3895,6 +3900,27 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home, FirstPersonGame, Link):
             self.save_game()
         elif self.save_game():                  # QUIT: only once the game is safely saved
             self.quit_to_title()
+
+    def open_versions(self):
+        """The website's list of every version (web/versions.js, put in the page by build_site.py)."""
+        if WEB:
+            try:
+                import platform
+                if platform.window.octoVersions:
+                    platform.window.octoVersions.open()
+                    return
+            except Exception as e:
+                print("versions:", e)
+        self.toast = ("THE VERSION LIST IS ON THE WEBSITE" if WEB else "RUN main.py TO PICK A VERSION", 150)
+
+    def versions_click(self, pos):
+        """A click on the title's "V: VERSIONS" (pos in game pixels: handle_event has scaled it)."""
+        gx = self.touch.gx if self.touch.active else 0
+        x, y = pos[0] - gx, pos[1]
+        if self.title_scene.versions_rect.collidepoint(x, y):
+            self.open_versions()
+            return True
+        return False
 
     def quit_to_title(self):
         """Back to the title screen (CONTINUE picks up from the save just made)."""

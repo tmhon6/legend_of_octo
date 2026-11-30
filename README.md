@@ -47,8 +47,11 @@ The same code also runs in a web browser through [pygbag](https://pypi.org/proje
 Every git tag like `v1.0.0` is a version, and every version is on the web page: its two big
 buttons are the latest version and the development build (`main` as it is now, the same as the
 latest version when nothing new is waiting), and every older version is in the dropdown below them.
-Each version keeps its own saved game. The title screen shows the version you're running. To
-release one:
+Each version keeps its own saved game. The title screen shows the version you're running, and in
+the browser **V** on the title screen (or clicking **V: VERSIONS** there) opens the list of every
+version, to jump to another one: handy when the game was opened straight into one version, like
+from a home-screen shortcut. Every version's page gets that list when the site is built, even the
+old ones. To release one:
 
     git tag -a v1.1.0 -m "Mini-bosses and touch controls"
     git push origin v1.1.0
@@ -83,6 +86,7 @@ In the browser, saves go to the browser's local storage instead of `savegame.jso
 | Q                  | Journal: side quests, score and milestones, the leaderboard, the bestiary, extras (←/→ switch tabs) |
 | R (in the pause menu) | Pebble the snail joins or leaves (two players)   |
 | O (in the pause menu) | Play on two computers: Pebble on another computer on the same Wi-Fi (in the browser) |
+| V (on the title screen) | The list of every version, to play another one (in the browser) |
 | F11                | Fullscreen                                          |
 | F3                 | Show the frame rate                                 |
 
