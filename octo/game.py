@@ -3186,6 +3186,8 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home, FirstPersonGame, Link):
                 self.region not in world.DARK_REGIONS and \
                 world.world_at(p_[0] // TILE, p_[1] // TILE) in ('sea', 'octocity'):
             fx.caustics(ps, self.cam, self.t)
+        if self.area == 'overworld' and world.world_at(p_[0] // TILE, p_[1] // TILE) in world.DRY_WORLDS:
+            fx.water_glints(ps, self.level, self.view_rect, self.t)     # (the sun glinting on ponds and rivers)
         vis = self.view_rect.inflate(32, 32)
         for it in self.pickups:
             if vis.colliderect(it.rect):
@@ -3270,6 +3272,9 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home, FirstPersonGame, Link):
         if self.area in ('overworld', 'sky') and theme not in ('abyss', 'vents', 'city') and not fp:
             off = int(math.sin(self.t * 0.01) * 30) - 60
             ps.blit(self.rays, (off, 0))
+        pc = self.player.rect.center
+        if self.area == 'overworld' and not fp and world.world_at(pc[0] // TILE, pc[1] // TILE) == 'land':
+            fx.cloud_shadows(ps, self.cam, self.t)      # (clouds drifting over the Surface)
         fx.depth_vignette(ps, 0.6 if self.area == 'sky' else 1.0)
         if not fp and ((self.region in world.DARK_REGIONS and self.area == 'overworld' and not self.trial) or
                        (self.trial and world.TRIALS[self.trial['name']].get('dark'))):

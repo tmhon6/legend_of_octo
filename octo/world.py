@@ -24,6 +24,7 @@ import cities
 import gfx
 import temples
 import terrain as _terrain
+import rocks as _rocks
 
 from settings import TILE
 
@@ -769,6 +770,18 @@ def arena_of(tx, ty):
     return None
 
 
+_CITY_THEMES = {c['theme'] for c in CITIES.values()}
+
+
+def _built_wall(tx, ty):
+    """Is the wall here built (a dungeon's, a temple's, a town's) rather than natural rock?"""
+    return area_at(tx, ty) in ('dungeon', 'trial') or world_at(tx, ty) in _CITY_THEMES
+
+
+def _on_surface(tx, ty):
+    return _terrain.X0 <= tx <= _terrain.X1 and _terrain.Y0 <= ty <= _terrain.Y1
+
+
 class Level:
     def __init__(self, opened=()):
         self.w, self.h = LEVEL_W, LEVEL_H
@@ -880,6 +893,7 @@ class Level:
             themed = tiles['themes'].get(self.themes[ty][tx], {}) if area == 'overworld' else {}
             floor = themed.get('.') or tiles[area].get(floor_for(tx, ty)) or tiles['overworld']['.']
             surf.blit(floor[(tx * 7 + ty * 13) % len(floor)], (tx * TILE - off[0], ty * TILE - off[1]))
+            surf.blit(_rocks.foot_shadow(), (tx * TILE - off[0], ty * TILE - off[1]), special_flags=pygame.BLEND_RGB_MULT)
             return
         top = ch == '=' and region_at(tx, ty) == 'OCTO TEMPLE'
         if ch in 'PQH' or top:
@@ -910,7 +924,24 @@ class Level:
             for tx in range(key[0] * c, min(self.w, key[0] * c + c)):
                 self._blit_tile(tiles, tx, ty, surf, off)
         _terrain.paint(self, surf, key[0] * c, key[1] * c, key[0] * c + c - 1, key[1] * c + c - 1, off)
+        self._stand_walls(tiles, surf, key[0] * c, key[1] * c, key[0] * c + c - 1, key[1] * c + c - 1, off)
         return surf
+
+    def _stand_walls(self, tiles, surf, tx0, ty0, tx1, ty1, off):
+        """The walls stand up off the floor: faces, light and shadows (rocks.py; the Surface's rock is
+        terrain.py's)."""
+        _rocks.paint(self, surf, tx0, ty0, tx1, ty1, off, lambda x, y: self.tile_image(tiles, x, y),
+                     _built_wall, _on_surface)
+
+    def _redraw_tile(self, tiles, tx, ty):
+        """Draw one tile of the cached map again (it, or a neighbour, changed)."""
+        c = self.CHUNK
+        key = (tx // c, ty // c)
+        if key in self.chunks and 0 <= tx < self.w and 0 <= ty < self.h:
+            off = (key[0] * c * TILE, key[1] * c * TILE)
+            self._blit_tile(tiles, tx, ty, self.chunks[key], off)
+            _terrain.paint(self, self.chunks[key], tx, ty, tx, ty, off)
+            self._stand_walls(tiles, self.chunks[key], tx, ty, tx, ty, off)
 
     def draw_view(self, dest, tiles, view):
         """Blit the part of the map under the camera. The map is drawn in chunks on demand,
@@ -918,11 +949,12 @@ class Level:
         c = self.CHUNK
         if self.dirty_tiles:
             for (tx, ty) in self.dirty_tiles:
-                key = (tx // c, ty // c)
-                if key in self.chunks:
-                    off = (key[0] * c * TILE, key[1] * c * TILE)
-                    self._blit_tile(tiles, tx, ty, self.chunks[key], off)
-                    _terrain.paint(self, self.chunks[key], tx, ty, tx, ty, off)
+                self._redraw_tile(tiles, tx, ty)
+                if not _on_surface(tx, ty):             # (a wall's face, light and shadow touch its neighbours)
+                    for ny in (ty - 1, ty, ty + 1):
+                        for nx in (tx - 1, tx, tx + 1):
+                            if (nx, ny) != (tx, ty):
+                                self._redraw_tile(tiles, nx, ny)
             self.dirty_tiles.clear()
         span = c * TILE
         for cy in range(max(0, view.top // span), (view.bottom - 1) // span + 1):

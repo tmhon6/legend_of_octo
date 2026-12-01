@@ -21,6 +21,10 @@ DIRS = {'up': (0, -1), 'down': (0, 1), 'left': (-1, 0), 'right': (1, 0)}
 
 JET_FRAMES = 12          # speed-burst length
 JET_SPEED = 4            # px per frame while jetting
+# swimming like in real water: Octo picks up speed over a few frames and glides on a little when he
+# stops (on dry land he starts and stops much quicker). (share of the gap closed a frame, speed kept a frame)
+SWIM_PICKUP, SWIM_GLIDE = 0.34, 0.8
+LAND_PICKUP, LAND_GLIDE = 0.6, 0.45
 JET_COOLDOWN = 40
 SLAP_AIM_RANGE = 32      # px between centres: about the slap's real reach
 # attacks that STRONG forms (and fused forms) power up
@@ -114,6 +118,7 @@ class Player(Entity):
         self.in_sky = False
         self.roll = 0.0          # how far the sphere has rolled (for drawing)
         self.roll_v = [0.0, 0.0]
+        self.swim_v = [0.0, 0.0]  # how fast he's swimming (px a frame): it picks up and glides off
         self.tumble = 0          # >0 while falling out of the sky
         self.dash_dir = (0, 0)
         self.anim = 0
@@ -707,6 +712,9 @@ class Player(Entity):
                                            -dx * 0.5, -dy * 0.5, self.dash_col))
             self.walk_t += 1
             self.anim = (self.walk_t // 3) % 2
+            sp = self.speed() * 1.6                     # (he shoots on a little way after the jet)
+            self.swim_v[0], self.swim_v[1] = dx * sp, dy * sp
+            self._swum_at = (self.x, self.y)
             return
         if self.flip_t:
             self.flip_t -= 1
@@ -718,8 +726,10 @@ class Player(Entity):
                 game.burst(self.rect.center, gfx.OCTO_PAL[self.mood]['B'], 10)
         if self.knock_t:
             self.knock_t -= 1
+            self.swim_v[0] = self.swim_v[1] = 0.0
             for _ in range(2):
                 self.move(self.knock[0] / 2, self.knock[1] / 2, room)
+            self._swum_at = (self.x, self.y)
             return
         if self.attack_t:
             self.attack_t -= 1
@@ -729,30 +739,54 @@ class Player(Entity):
         if self.in_sky and self.sphere > 0:
             self._roll(room, move_dir)
             return
+        self._swim(game, room, move_dir)
+
+    def _swim(self, game, room, move_dir):
+        """Swim (or walk, on dry land) toward where he's pushed: he picks up speed over a few frames and
+        glides on a little after letting go, as in real water. Bumping into something stops him that
+        way (and slides him round corners, or opens a door he has the key for)."""
+        v = self.swim_v
+        last = getattr(self, '_swum_at', None)
+        if last is not None and abs(self.x - last[0]) + abs(self.y - last[1]) > 24:
+            v[0] = v[1] = 0.0                       # (he was put somewhere else: a door, a warp)
+        push = None
         if self.analog:
             # touch joystick: swim at any angle, faster the further the stick is pushed
             ax, ay = self.analog
             self.facing = cardinal(ax, ay)
-            sp = self.speed()
-            moved = self.move(ax * sp, ay * sp, room)
-            if not moved:
-                dx, dy = DIRS[self.facing]
-                self._assist(dx, dy, room)
-                self._try_unlock(game, dx, dy)
-            self.walk_t += 1
-            if self.walk_t % 9 == 0:
-                self.anim ^= 1
+            push = (ax, ay)
         elif move_dir:
-            dx, dy = DIRS[move_dir]
             self.facing = move_dir
+            push = DIRS[move_dir]
+        cx, cy = self.rect.center
+        dry = world_of(cx, cy) in __import__('world').DRY_WORLDS or self.in_sky
+        pickup, glide = (LAND_PICKUP, LAND_GLIDE) if dry else (SWIM_PICKUP, SWIM_GLIDE)
+        if push:
             sp = self.speed()
-            moved = self.move(dx * sp, dy * sp, room)
-            if not moved:
-                self._assist(dx, dy, room)
-                self._try_unlock(game, dx, dy)
+            v[0] += (push[0] * sp - v[0]) * pickup
+            v[1] += (push[1] * sp - v[1]) * pickup
             self.walk_t += 1
             if self.walk_t % 9 == 0:
                 self.anim ^= 1
+        else:
+            v[0] *= glide
+            v[1] *= glide
+            if abs(v[0]) < 0.06 and abs(v[1]) < 0.06:
+                v[0] = v[1] = 0.0
+                self._swum_at = (self.x, self.y)
+                return
+        blocked = False
+        if v[0] and not self.move(v[0], 0, room):
+            v[0] = 0.0
+            blocked = True
+        if v[1] and not self.move(0, v[1], room):
+            v[1] = 0.0
+            blocked = True
+        self._swum_at = (self.x, self.y)
+        if blocked and push:
+            dx, dy = DIRS[self.facing]
+            self._assist(dx, dy, room)
+            self._try_unlock(game, dx, dy)
 
     def _roll(self, room, move_dir):
         """Inside the water sphere Octo rolls: he speeds up and slows down gently, and bounces off things."""
@@ -1117,7 +1151,11 @@ class Enemy(Entity):
         if self.hurt_t and (self.hurt_t // 2) % 2:
             img = gfx.flash(img)
         jx = 1 if self.frozen and self.frozen < 30 and self.frozen % 4 < 2 else 0
-        bob = 0 if self.frozen or self.who != 'flyer' else round(math.sin(self.t * 0.09) * 1.5)
+        bob = 0
+        if self.who == 'flyer' and not self.frozen:      # swimmers bob and sway as they drift, each to its own beat
+            ph = (id(self) >> 4) % 97 * 0.37
+            bob = round(math.sin(self.t * 0.09 + ph) * 1.6)
+            jx += round(math.sin(self.t * 0.047 + ph * 1.7) * 1.2)
         surf.blit(img, (round(self.x) + ox + jx, round(self.y) + oy + bob))
         if self.trapped:
             r = self.rect

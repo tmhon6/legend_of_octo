@@ -69,7 +69,7 @@ In the browser, saves go to the browser's local storage instead of `savegame.jso
 
 | Key                | Action                                              |
 |--------------------|-----------------------------------------------------|
-| Arrows / WASD      | Move                                                |
+| Arrows / WASD      | Move (in water Octo picks up speed and glides on a little after you let go, like in real water; on dry land he stops at once) |
 | Z / Space          | Attack (depends on form) · talk · buy in the shop   |
 | X / Right Shift    | Next form                                           |
 | 1-9, 0             | Jump straight to a form (X cycles through all of them) |
@@ -95,10 +95,23 @@ buttons; while you play it's hidden. On a computer, Esc on the title screen clos
 
 ### First person
 
-Press **E** (or tap **VIEW**) and the camera moves into Octo's eyes. Rock and temple walls rise up
-around you, built from their own tile art; the sand, grass and temple floors stretch away into the
-blue of the water (or the haze of the sky, or the dark of a gloomy palace, where you can only see a
-few tiles ahead). Kelp, coral, palms, trees, crystals and statues stand up as their 3D pictures, and
+Press **E** (or tap **VIEW**) and the camera moves into Octo's eyes, well up off the floor, so you
+see far: about twice as far as before, and clear until the distance turns to haze (the blue of the
+water, the haze of the sky, or the dark of a gloomy palace, where you can only see a few tiles
+ahead). It looks real:
+* **The ground has texture.** Sand, grass, snow and temple floors are their own tile art laid out
+  in perspective, with soft shade where they meet a wall and under kelp and trees, and hills are
+  lit on the slopes that face the sun (in the north-west) and shaded on the others.
+* **Rock is natural.** Rock walls are lumpy, cracked stone that rises higher here and lower there,
+  with a rough, uneven top; their sides facing the sun are lit and the others in shade. The
+  Surface's cliffs show earth under a ragged lip of grass, with pebbles and roots.
+* **Light in the sea:** sunlight slants down through the water in soft rays, ripples of light
+  shimmer over the sea floor, the bright surface glows far above (brightest toward the sun), and
+  little specks drift in the water as you swim past them (and dust in the dungeons).
+* **The sky on land:** clouds drifting all the way round, and the sun in the north-west.
+* **Creatures cast soft shadows** on the ground under them.
+
+Kelp, coral, palms, trees, crystals and statues stand up as their 3D pictures, and
 so do creatures, townsfolk, treasure, the shops and the machines. Your own tentacles, in your form's
 colours, curl up from the bottom of the screen and lunge when you attack. On the minimap a little
 yellow line shows which way you're looking. Everything else plays the same: it's only the camera
@@ -270,6 +283,13 @@ resolution (twice in the browser), all in code:
   statues, Octo City's jellyfish street lamps and kelp hedges, and stone Octo statues in the
   temples. They cast soft shadows, a tall one goes see-through when Octo or Pebble is behind it,
   and a bush you slap away leaves bare ground.
+* **Walls stand up too:** rock, ice and dungeon walls rise off the floor, with a face on their
+  south side (lumpy, cracked rock, or courses of stone in the dungeons and temples) and a soft
+  shadow at its foot, a lit top along their north and west edges, and a shadow thrown onto the
+  floor to their east. Kelp, trees and statues have soft shadows under them on the map too.
+* **Light from above:** on the Surface the shadows of clouds drift over the land and the sun
+  glints on the ponds and rivers, shadows fall a little to the south-east (away from the sun), and
+  fish, jellies and other swimmers bob and sway as they go, each to its own beat.
 * **Geysers are alive:** in the sea, water gushes up out of a stone vent and froths at the top,
   with bubbles streaming up it, spray falling back and rings rippling over the sand; up on a sky
   island, clouds swirl round far below the hole and mist drifts up out of it. **Riding one** is a
@@ -548,7 +568,8 @@ Saves from before scores existed are scored for the progress they've already mad
   bones, rock spires, statues, lamps and hedges
 * `terrain.py`, `terrain_data.py`: the Surface's land forms: the height of every tile (made by `tools/gen_terrain.py`), the cliff rule, and the shading, cliff faces, snow and 3D mountains
 * `link.py`, `../web/join.html`: playing on two computers: the link and reply codes, the game's picture sent to the other computer, and Pebble's keys sent back
-* `firstperson.py`: the first-person view: a raycaster over the tile map (walls cut from their own tile art, floors and fog), billboards for everything standing up, Octo's tentacles, and the steering and aiming
+* `firstperson.py`: the first-person view: the textured ground (the floor laid out in perspective, a screen row at a time), a raycaster over the tile map (natural rock, lit faces, haze), billboards for everything standing up with their shadows, the sky, sun rays, light ripples and drifting specks, Octo's tentacles, and the steering and aiming
+* `rocks.py`: the walls standing up from above: their faces, lit edges and shadows, painted into the map
 * `scene3d.py`: the 3D layer of the world (drawn in depth order with Octo) and the portal animation
 * `attacks3d.py`: every attack in 3D: shots, slaps, rings, beams, bolts, whirlpools, bombs and sparks
 * `transition3d.py`: diving from one scene into the next (the opening into the title, the title into the game)

@@ -62,17 +62,76 @@ def caustics(ps, cam, t):
 
 # ---------------------------------------------------------------------------- shadows
 def shadow(ps, rect, ox, oy, lift=0):
-    """A soft oval shadow under something; lift raises the thing (flyers cast smaller, fainter shadows)."""
-    w = max(8, rect.w + 2 - lift // 2)
+    """A soft oval shadow under something, falling a little to the south-east (the sun is in the
+    north-west); lift raises the thing (flyers cast smaller, fainter shadows, farther off)."""
+    w = max(8, rect.w + 4 - lift // 2)
     key = ('sh', w, lift > 0)
     img = _cache.get(key)
     if img is None:
-        img = pygame.Surface((w, 6), pygame.SRCALPHA)
-        a = 55 if lift else 80
-        pygame.draw.ellipse(img, (0, 8, 24, a), (0, 0, w, 6))
-        pygame.draw.ellipse(img, (0, 8, 24, a // 2), (1, 1, w - 2, 4))
+        img = pygame.Surface((w, 7), pygame.SRCALPHA)
+        a = 60 if lift else 92
+        for i in range(4):                                   # (soft: darkest in the middle)
+            pygame.draw.ellipse(img, (0, 8, 24, a * (i + 1) // 5), (i, int(i * 0.75), w - 2 * i, max(1, 7 - int(i * 1.5))))
         _cache[key] = img
-    ps.blit(img, (rect.centerx - w // 2 + ox, rect.bottom - 3 + oy + lift))
+    ps.blit(img, (rect.centerx - w // 2 + 2 + ox + lift // 4, rect.bottom - 3 + oy + lift))
+
+
+# ---------------------------------------------------------------------------- on dry land
+def _cloud_tile():
+    """A tile of soft cloud shadows (dark where a cloud is overhead), 256 pixels a side; it tiles."""
+    img = _cache.get('clouds')
+    if img is None:
+        n = 256
+        rnd = random.Random(21)
+        img = pygame.Surface((n, n), pygame.SRCALPHA)
+        for _ in range(9):
+            cx, cy = rnd.uniform(0, n), rnd.uniform(0, n)
+            for _ in range(rnd.randint(4, 7)):
+                w, h = rnd.uniform(40, 90), rnd.uniform(24, 50)
+                x, y = cx + rnd.uniform(-40, 40), cy + rnd.uniform(-20, 20)
+                for dx in (-n, 0, n):                       # (and wrapped round, so it tiles)
+                    for dy in (-n, 0, n):
+                        pygame.draw.ellipse(img, (10, 20, 40, 36), (int(x + dx - w / 2), int(y + dy - h / 2), int(w), int(h)))
+        small = pygame.transform.smoothscale(img, (n // 8, n // 8))       # (very soft edges)
+        img = _cache['clouds'] = pygame.transform.smoothscale(small, (n, n))
+    return img
+
+
+def cloud_shadows(ps, cam, t):
+    """The shadows of clouds drifting over the land."""
+    img = _cloud_tile()
+    n = img.get_width()
+    ox = -int(cam[0] * 0.5 + t * 0.12) % n                   # (clouds are high: they slide by slower)
+    oy = -int(cam[1] * 0.5 + t * 0.05) % n
+    for y in range(oy - n, PLAY_H, n):
+        for x in range(ox - n, PLAY_W, n):
+            ps.blit(img, (x, y))
+
+
+def water_glints(ps, level, view, t, water='v'):
+    """The sun glinting on water: little sparkles that come and go on the ponds and rivers in view."""
+    from settings import TILE
+    tiles = level.tiles
+    x0, y0 = max(0, view.left // TILE), max(0, view.top // TILE)
+    x1, y1 = min(level.w - 1, view.right // TILE), min(level.h - 1, view.bottom // TILE)
+    for ty in range(y0, y1 + 1):
+        row = tiles[ty]
+        for tx in range(x0, x1 + 1):
+            if row[tx] not in water:
+                continue
+            for k in range(2):
+                seed = (tx * 92821 + ty * 68917 + k * 7919) & 0xffff
+                phase = (t + seed) % 90
+                if phase >= 14:                               # (each glint shows for 14 frames in 90)
+                    continue
+                gx = tx * TILE + (seed % 13) + 1 - view.x
+                gy = ty * TILE + ((seed >> 4) % 13) + 1 - view.y
+                b = 1.0 - abs(phase - 7) / 7.0
+                c = (int(200 + 55 * b), int(220 + 35 * b), 255)
+                ps.set_at((gx, gy), c)
+                if b > 0.5:                                   # (at its brightest, a little star)
+                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        ps.set_at((gx + dx, gy + dy), (int(150 + 80 * b), int(180 + 60 * b), 255))
 
 
 # ---------------------------------------------------------------------------- depth shading
