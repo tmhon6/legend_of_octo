@@ -184,6 +184,7 @@ def _octo_home():
     c.thing('lamp', 'h_lamp', 1, 6, 1, 1)
     c.thing('basket', 'h_basket', 1, 9, 2, 1)
     c.thing('plant', 'h_plant', 14, 9, 1, 1)
+    c.thing('piano', 'h_piano', 11, 6, 3, 2)
     c.entry = (7.5, 8.4)
     return c
 

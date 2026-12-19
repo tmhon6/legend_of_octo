@@ -294,6 +294,30 @@ def _synth(S):
     S['saw'] = _to_sound(mix(tone(900, 1300, 0.2, 'saw', 0.16), noise(0.2, 0.16, curve=0.8, step=2)))
     S['harpoon'] = _to_sound(tone(180, 700, 0.07, 'tri', 0.45) + tone(700, 520, 0.1, 'square', 0.15, duty=0.25))
     S['pause'] = _to_sound(seq([midi(n) for n in (76, 72)], 0.05, 'square', 0.25, 0.25))
+    for n in range(PIANO_LOW, PIANO_HIGH + 1):
+        S[f'piano{n}'] = _to_sound(piano_note(n))
+
+
+PIANO_LOW, PIANO_HIGH = 60, 84          # the house piano: middle C up two octaves
+
+
+def piano_note(n, dur=0.9):
+    """A soft, bell-like piano note: a few harmonics, the higher ones dying away faster, and two
+    slightly detuned strings for a little shimmer."""
+    f = midi(n)
+    count = int(SR * dur)
+    parts = [(k, 0.5 / k ** 1.4, 2.4 + 1.6 * k) for k in range(1, 6) if f * k < SR / 2.2]
+    out = []
+    for i in range(count):
+        t = i / SR
+        v = 0.0
+        for k, a, d in parts:
+            ph = t * f * k * math.tau
+            v += a * math.exp(-d * t) * (math.sin(ph) + 0.6 * math.sin(ph * 1.0015))
+        attack = min(1.0, i / (SR * 0.004))
+        tail = min(1.0, (count - i) / (SR * 0.05))
+        out.append(v * attack * tail * 0.42)
+    return out
 
 
 def play(name):

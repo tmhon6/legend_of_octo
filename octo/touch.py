@@ -281,6 +281,8 @@ class TouchControls:
             g.on_key(pygame.K_m)
         elif st in ('fuse', 'altar', 'forms', 'catalogue', 'wardrobe', 'megafuse', 'journal', 'trade', 'radio', 'museum'):
             g.on_key(pygame.K_ESCAPE)
+        elif st == 'piano':
+            g.piano_tap((x - self.gx, y))
         elif st in ('name', 'medal', 'cityintro', 'sleep'):
             g.on_key(pygame.K_RETURN)
         elif st == 'pause':                     # its buttons, or anywhere else to carry on

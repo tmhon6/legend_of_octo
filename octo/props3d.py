@@ -667,7 +667,7 @@ FLAT = set()           # tiles a 3D model stands on (the tile map draws plain gr
 NOSHADE = set()        # ... and of those, the ones that don't get a dark footprint (models with their own shadow)
 KINDS = {'t_fire': 'fire', 'o_fountain': 'fountain', 'o_home': 'home', 'o_mail': 'mail', 'h_wall_back': 'wall',
          'h_bed': 'bed', 'h_shelf': 'shelf', 'h_tank': 'tank', 'h_table': 'tea', 'h_basket': 'basket',
-         'h_hats': 'hats', 'h_lamp': 'lamp', 'h_rug': 'floor'}
+         'h_hats': 'hats', 'h_lamp': 'lamp', 'h_rug': 'floor', 'h_piano': 'piano'}
 PYRAMID = (43, 46, 50, 53)
 
 

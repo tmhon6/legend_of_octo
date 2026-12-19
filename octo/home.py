@@ -10,6 +10,7 @@ one cosy room, everything in 3D:
   tea table    a cup of kelp tea: two hearts back
   basket       Pebble naps here: wake him up to play as player two (or put him back to bed)
   lamp, plant  a jellyfish lamp to switch on and off, and a sea anemone that waves
+  piano        a little grand piano to play (two octaves, with a song book to learn from)
 and outside a mailbox with thank-you letters (and a few pearls) from everyone you've helped.
 Once you've been home, it's a warp point (press T).
 
@@ -28,9 +29,10 @@ import style
 import voxel
 import world
 from entities import Entity
-from settings import HI, TILE
+import gfx
+from settings import HI, HUD_H, SCREEN_W, TILE
 
-USE = {'bed', 'shelf', 'desk', 'tank', 'table', 'hats', 'lamp', 'basket', 'plant', 'mail'}
+USE = {'bed', 'shelf', 'desk', 'tank', 'table', 'hats', 'lamp', 'basket', 'plant', 'mail', 'piano'}
 SLEEP_LEN = 200                  # frames: dusk, the night, then morning
 SLEEP_MID = 100                  # when the hearts come back and the game is saved
 
@@ -84,6 +86,37 @@ LETTERS = {
     'thunder': ("COCO", ["DEAR OCTO, I WROTE A SONG ABOUT YOU! IT'S CALLED THE INKY STORM AND IT HAS ELEVEN VERSES.",
                          "I'LL SING THEM ALL NEXT TIME YOU VISIT! P.S. PEARLS FROM THE CONCERT."], 15),
 }
+# ---- the piano ------------------------------------------------------------------------------
+# Two rows of the keyboard are the piano's keys: Z X C V B N M are C to B, and Q W E R T Y U I
+# are the octave above, with the black keys on the row above each (S D G H J and 2 3 5 6 7).
+PIANO_KEYS = {
+    pygame.K_z: 60, pygame.K_s: 61, pygame.K_x: 62, pygame.K_d: 63, pygame.K_c: 64, pygame.K_v: 65,
+    pygame.K_g: 66, pygame.K_b: 67, pygame.K_h: 68, pygame.K_n: 69, pygame.K_j: 70, pygame.K_m: 71,
+    pygame.K_COMMA: 72, pygame.K_l: 73, pygame.K_PERIOD: 74, pygame.K_SEMICOLON: 75, pygame.K_SLASH: 76,
+    pygame.K_q: 72, pygame.K_2: 73, pygame.K_w: 74, pygame.K_3: 75, pygame.K_e: 76, pygame.K_r: 77,
+    pygame.K_5: 78, pygame.K_t: 79, pygame.K_6: 80, pygame.K_y: 81, pygame.K_7: 82, pygame.K_u: 83,
+    pygame.K_i: 84,
+}
+KEY_LABEL = {60: 'Z', 61: 'S', 62: 'X', 63: 'D', 64: 'C', 65: 'V', 66: 'G', 67: 'B', 68: 'H', 69: 'N', 70: 'J',
+             71: 'M', 72: 'Q', 73: '2', 74: 'W', 75: '3', 76: 'E', 77: 'R', 78: '5', 79: 'T', 80: '6', 81: 'Y',
+             82: '7', 83: 'U', 84: 'I'}
+BLACK = {1, 3, 6, 8, 10}                  # semitones above C that are black keys
+# the song book: tunes old enough to belong to everyone
+SONGS = [
+    ("FREE PLAY", []),
+    ("ODE TO JOY", [64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 64, 62, 62,
+                    64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 62, 60, 60]),
+    ("TWINKLE, TWINKLE", [60, 60, 67, 67, 69, 69, 67, 65, 65, 64, 64, 62, 62, 60,
+                          67, 67, 65, 65, 64, 64, 62, 67, 67, 65, 65, 64, 64, 62,
+                          60, 60, 67, 67, 69, 69, 67, 65, 65, 64, 64, 62, 62, 60]),
+    ("MARY HAD A LITTLE LAMB", [64, 62, 60, 62, 64, 64, 64, 62, 62, 62, 64, 67, 67,
+                                64, 62, 60, 62, 64, 64, 64, 64, 62, 62, 64, 62, 60]),
+    ("FUR ELISE", [76, 75, 76, 75, 76, 71, 74, 72, 69, 60, 64, 69, 71, 64, 68, 71, 72,
+                   64, 76, 75, 76, 75, 76, 71, 74, 72, 69, 60, 64, 69, 71, 64, 72, 71, 69]),
+]
+PIANO_BOX = (8, 3, 240, 76)               # the keyboard panel (x, y below the HUD, w, h)
+NOTE_COLS = [(255, 120, 150), (255, 180, 90), (250, 230, 90), (120, 230, 140), (110, 200, 255), (190, 150, 255)]
+
 TANK_TALK = ["BLOOP AND BLIP, YOUR PET FISH, BLOW YOU A BUBBLE EACH.",
              "BLOOP IS CHASING BLIP. BLIP IS CHASING BLOOP. NOBODY KNOWS WHO STARTED IT."]
 
@@ -112,6 +145,8 @@ class Home:
         self.sleep_t = 0
         self.tea_cd = 0
         self.fed_t = 0
+        self.piano_lit = {}
+        self.piano_fx = []
         self.home_things = {}
         for cid in ('home', 'octo'):
             for what, (x0, y0, x1, y1) in world.CITIES[cid].get('things', {}).items():
@@ -184,6 +219,8 @@ class Home:
             self.say(["YOUR SEA ANEMONE WAVES ALL ITS LITTLE ARMS AT YOU. YOU WAVE BACK."])
         elif what == 'mail':
             self.read_mail()
+        elif what == 'piano':
+            self.open_piano()
 
     def use_basket(self):
         if self.snail is not None:
@@ -277,6 +314,171 @@ class Home:
         self.player.pearls += pearls
         sound.play('item')
         self.say(pages)
+
+    # ==================================================================
+    # the piano
+    # ==================================================================
+    def open_piano(self):
+        if not self.flags.get('piano_seen'):
+            self.flags['piano_seen'] = True
+            self.say(["A LITTLE GRAND PIANO! THE KEYS ARE ON YOUR KEYBOARD: Z X C V B N M FOR THE LOW NOTES, "
+                      "Q W E R T Y U I FOR THE HIGH ONES.",
+                      "THE BLACK KEYS ARE ON THE ROW ABOVE EACH. UP AND DOWN PICKS A SONG TO LEARN. ESC TO STOP."],
+                     then=self.open_piano)
+            return
+        self.state = 'piano'
+        self.piano_sel = 0                # which song (0 is free play)
+        self.piano_pos = 0                # how far into the song
+        self.piano_cur = 67               # the key the arrows point at (for a gamepad)
+        self.piano_lit = {}               # note -> frames it stays pressed down
+        self.piano_fx = []                # floating music notes: [note, age]
+        self.player.facing = 'up'
+        sound.music(None)
+
+    def close_piano(self):
+        self.state = 'play'
+        sound.play('pause')
+        sound.music(self.area_music())
+
+    def piano_key(self, k):
+        if k in PIANO_KEYS:
+            self.piano_play(PIANO_KEYS[k])
+        elif k in (pygame.K_UP, pygame.K_DOWN):
+            self.piano_sel = (self.piano_sel + (1 if k == pygame.K_DOWN else -1)) % len(SONGS)
+            self.piano_pos = 0
+            sound.play('text')
+        elif k in (pygame.K_LEFT, pygame.K_RIGHT):
+            self.piano_cur = max(sound.PIANO_LOW, min(sound.PIANO_HIGH,
+                                                      self.piano_cur + (1 if k == pygame.K_RIGHT else -1)))
+        elif k in (pygame.K_SPACE, pygame.K_RETURN, pygame.K_KP_ENTER):
+            self.piano_play(self.piano_cur)
+        elif k in (pygame.K_ESCAPE, pygame.K_p, pygame.K_TAB):
+            self.close_piano()
+
+    def piano_play(self, n):
+        sound.play(f'piano{n}')
+        self.piano_lit[n] = 12
+        self.piano_cur = n
+        self.piano_fx.append([n, 0])
+        song = SONGS[self.piano_sel][1]
+        if song and n == song[self.piano_pos]:
+            self.piano_pos += 1
+            if self.piano_pos >= len(song):
+                self.piano_done()
+
+    def piano_done(self):
+        name = SONGS[self.piano_sel][0]
+        played = self.flags.setdefault('piano_songs', [])
+        if name not in played:
+            played.append(name)
+        self.piano_pos = 0
+        sound.play('item')
+        self.burst(self.player.rect.center, (255, 230, 140), 14)
+        self.toast = (f"BRAVO! YOU PLAYED {name}!", 120)
+
+    def piano_tap(self, pos):
+        """A click or a tap: a key on the panel plays it, the song name changes song, anywhere else
+        outside the panel stops playing."""
+        bx, by, bw, bh = PIANO_BOX
+        panel = pygame.Rect(bx, HUD_H + by, bw, bh)
+        if not panel.collidepoint(pos):
+            self.close_piano()
+            return
+        n = self._piano_key_at(pos)
+        if n is not None:
+            self.piano_play(n)
+        elif pos[1] < panel.y + 14:
+            self.piano_key(pygame.K_DOWN)
+
+    def _piano_layout(self):
+        """Where each key is drawn: note -> (rect, black?)."""
+        bx, by, bw, bh = PIANO_BOX
+        whites = [n for n in range(sound.PIANO_LOW, sound.PIANO_HIGH + 1) if n % 12 not in BLACK]
+        ww = (bw - 8) // len(whites)
+        x0 = bx + (bw - ww * len(whites)) // 2
+        top, h = HUD_H + by + 24, bh - 28
+        out = {}
+        for i, n in enumerate(whites):
+            out[n] = (pygame.Rect(x0 + i * ww, top, ww, h), False)
+            if (n + 1) % 12 in BLACK and n + 1 <= sound.PIANO_HIGH:
+                out[n + 1] = (pygame.Rect(x0 + (i + 1) * ww - ww * 3 // 10, top, ww * 3 // 5, h * 3 // 5), True)
+        return out
+
+    def _piano_key_at(self, pos):
+        keys = self._piano_layout()
+        for n, (r, black) in keys.items():                # black keys sit on top of the white ones
+            if black and r.collidepoint(pos):
+                return n
+        for n, (r, black) in keys.items():
+            if not black and r.collidepoint(pos):
+                return n
+        return None
+
+    def piano_tick(self):
+        for n in list(self.piano_lit):
+            self.piano_lit[n] -= 1
+            if self.piano_lit[n] <= 0:
+                del self.piano_lit[n]
+        for f in self.piano_fx:
+            f[1] += 1
+        self.piano_fx = [f for f in self.piano_fx if f[1] < 70]
+
+    def draw_piano(self, scr):
+        self.piano_tick()
+        bx, by, bw, bh = PIANO_BOX
+        box = pygame.Rect(bx, HUD_H + by, bw, bh)
+        self.draw_box(scr, box)
+        name, song = SONGS[self.piano_sel]
+        done = name in self.flags.get('piano_songs', [])
+        gfx.text(scr, "< " + name + (" *" if done else "") + " >", SCREEN_W // 2, box.y + 5, (255, 220, 120),
+                 center=True)
+        nxt = song[self.piano_pos] if song else None
+        if song:
+            count = f"{self.piano_pos}/{len(song)}"
+            gfx.text(scr, count, box.right - 6 - gfx.text_width(count), box.y + 5, (150, 160, 200))
+            line = " ".join(KEY_LABEL[n] for n in song[self.piano_pos:self.piano_pos + 12])
+            gfx.text(scr, "NEXT: " + line, box.x + 6, box.y + 14, (170, 230, 255))
+        else:
+            gfx.text(scr, "PLAY ANYTHING!  UP/DOWN: SONGS  ESC: STOP", SCREEN_W // 2, box.y + 14, (150, 160, 200),
+                     center=True)
+        keys = self._piano_layout()
+        glow = (abs(math.sin(self.t * 0.15)) * 0.6 + 0.4)
+        for black in (False, True):
+            for n, (r, is_black) in keys.items():
+                if is_black != black:
+                    continue
+                down = n in self.piano_lit
+                if black:
+                    col = (90, 90, 120) if down else (24, 22, 34)
+                else:
+                    col = (200, 220, 255) if down else (248, 248, 252)
+                if n == nxt and not down:
+                    hint = (255, 210, 80)
+                    col = tuple(int(c + (h - c) * glow) for c, h in zip(col, hint))
+                rr = r.move(0, 1) if down else r
+                pygame.draw.rect(scr, col, rr)
+                pygame.draw.rect(scr, (40, 40, 60), rr, 1)
+                if n == self.piano_cur and not down:
+                    pygame.draw.rect(scr, (120, 200, 255), rr.inflate(-2, -2), 1)
+                lab = KEY_LABEL.get(n)
+                if lab:
+                    tc = (220, 220, 240) if black else (90, 90, 120)
+                    gfx.text(scr, lab, rr.centerx - 2, rr.bottom - 9, tc, shadow=False)
+
+    def _draw_piano_notes(self, hr, P):
+        """Music notes float up from the piano as it plays."""
+        for n, age in self.piano_fx:
+            f = age / 70
+            k = (n - sound.PIANO_LOW) / (sound.PIANO_HIGH - sound.PIANO_LOW)
+            x = 8 + k * 32 + math.sin(age * 0.12 + n) * 3
+            sx, sy = P(x, 20, 22 + f * 34)
+            col = NOTE_COLS[n % len(NOTE_COLS)]
+            if f > 0.7:
+                col = tuple(int(c * (1 - (f - 0.7) / 0.3 * 0.6)) for c in col)
+            r = max(2, int(1.6 * HI))
+            pygame.draw.circle(hr, col, (int(sx), int(sy)), r)
+            pygame.draw.line(hr, col, (sx + r - 1, sy), (sx + r - 1, sy - 4.5 * HI), max(1, HI // 2 + 1))
+            pygame.draw.line(hr, col, (sx + r - 1, sy - 4.5 * HI), (sx + r + 2 * HI, sy - 3 * HI), max(1, HI // 2 + 1))
 
     # ==================================================================
     # a night's sleep
@@ -380,6 +582,8 @@ class Home:
             self._draw_pet(hr, P)
         elif k == 'hats':
             self._draw_hats(hr, P)
+        elif k == 'piano':
+            self._draw_piano_notes(hr, P)
         elif k == 'lamp' and not self.flags.get('lamp_off'):
             gx, gy = P(8, 10, 26)
             r = int((15 + 1.5 * math.sin(self.t * 0.05)) * HI)
@@ -497,5 +701,7 @@ class Home:
     # ticking along (every frame of play)
     # ==================================================================
     def home_tick(self):
+        if self.piano_fx or self.piano_lit:            # the last notes float away after you stop playing
+            self.piano_tick()
         if self.tea_cd:
             self.tea_cd -= 1

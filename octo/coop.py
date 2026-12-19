@@ -389,7 +389,7 @@ class Coop:
         if self.state != 'play':
             # J is also Octo's spare attack key: Pebble's keys mustn't skip Octo's text, buy things in a
             # shop or pick menu rows. Typing a name still gets every letter.
-            return self.state not in ('name', 'title')
+            return self.state not in ('name', 'title', 'piano')
         if k in P2_DIRS:
             d = P2_DIRS[k]
             if d in self.p2_held:

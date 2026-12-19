@@ -284,7 +284,7 @@ class Scene3D:
                 self._draw_raised(hr, what, shake)
         hr.set_clip(None)
 
-    HOME_KINDS = ('home', 'mail', 'wall', 'bed', 'shelf', 'tank', 'tea', 'basket', 'hats', 'lamp', 'floor')
+    HOME_KINDS = ('home', 'mail', 'wall', 'bed', 'shelf', 'tank', 'tea', 'basket', 'hats', 'lamp', 'floor', 'piano')
 
     def _draw_prop(self, hr, prop, shake):
         if prop.kind == 'portal':

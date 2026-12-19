@@ -2189,6 +2189,9 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home, FirstPersonGame, Link):
                     if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
                         self.pause_press(i)
             return
+        if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1 and self.state == 'piano':
+            self.piano_tap(ev.pos)
+            return
         if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1 and self.state == 'title' and \
                 getattr(self.title_scene, 'versions_rect', None) and self.versions_click(ev.pos):
             return
@@ -2210,7 +2213,7 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home, FirstPersonGame, Link):
                     pass
             if k == pygame.K_F3:
                 self.show_fps = not getattr(self, 'show_fps', False)     # a frame-rate readout
-            if k == pygame.K_n:
+            if k == pygame.K_n and self.state != 'piano':      # (on the piano, N is the note A)
                 sound.toggle_music()        # mutes music and sound effects together
                 self.toast = ('SOUND ON' if sound.music_on else 'MUTED', 90)
             if k in DIR_KEYS:
@@ -2348,6 +2351,9 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home, FirstPersonGame, Link):
             return
         if st == 'radio':
             self.radio_key(k)
+            return
+        if st == 'piano':
+            self.piano_key(k)
             return
         if st == 'medal':
             if (k in CONFIRM_KEYS or k in ACTION_KEYS) and self.medal_t > 40:
@@ -3103,7 +3109,7 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home, FirstPersonGame, Link):
             gfx.text(scr, name, SCREEN_W // 2, box.y + 7, (255, 220, 120), center=True)
         if not sound.music_on and st not in ('title',):
             self.draw_mute_icon(scr, SCREEN_W - 17, HUD_H - 13)
-        if st in ('play', 'pause', 'title') and getattr(self, 'toast', None) and self.toast[1] > 0:
+        if st in ('play', 'pause', 'title', 'piano') and getattr(self, 'toast', None) and self.toast[1] > 0:
             msg, t = self.toast
             self.toast = (msg, t - 1)
             w = gfx.text_width(msg) + 16
@@ -3165,6 +3171,8 @@ class Game(TownLife, Scene3D, Coop, Hud3D, Home, FirstPersonGame, Link):
             self.draw_name(scr)
         elif st == 'radio':
             self.draw_radio(scr)
+        elif st == 'piano':
+            self.draw_piano(scr)
         elif st == 'medal' and self.medal:
             self.medal.draw(self.hires_layer(), self.medal_t)
         if st == 'dialog':

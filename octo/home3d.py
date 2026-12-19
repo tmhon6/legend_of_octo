@@ -21,6 +21,8 @@ PAPER = (134, 194, 220)                  # the wallpaper: soft sea blue with pal
 STRIPE = (150, 206, 228)
 WAINSCOT = (176, 122, 80)
 TRIM = (230, 190, 132)
+PIANO = (40, 38, 62)                     # glossy black, a touch of blue
+GOLD_TRIM = (236, 196, 96)
 TAU = math.tau
 
 
@@ -421,6 +423,45 @@ def golden_pearl():
     return m
 
 
+KEYS_X = (6.5, 41.5)                             # the piano's keyboard: left and right edge
+WHITE_KEYS = 15                                  # C4 up to C6
+
+
+def piano():
+    """A little grand piano: a rounded black case, its keyboard facing the room, a music stand
+    with a sheet of music, and three gold-capped legs."""
+    m = Model()
+    _shadow(m, 24, 18, 24, 15, 70)
+    for x, y in ((8, 25), (40, 25), (30, 6)):
+        m.cyl(x, y, 1.6, 0, 10, dk(PIANO, 0.8), n=10, top=PIANO)
+        m.cyl(x, y, 2.0, 0, 1.2, GOLD_TRIM, n=10)
+    m.cyl(24, 15, 20, 10, 19, PIANO, n=32, ry=12, top=lt(PIANO, 0.18))       # the curved case
+    m.box(4, 15, 10, 44, 26, 19, PIANO, top=lt(PIANO, 0.18))
+    m.line((8, 12, 19.1), (34, 6, 19.1), lt(PIANO, 0.45), w=0.8, bias=0.5)   # a shine on the lid
+    m.line((10, 18, 19.1), (38, 14, 19.1), lt(PIANO, 0.35), w=0.6, bias=0.5)
+    m.line((4, 26, 19), (44, 26, 19), GOLD_TRIM, w=0.6, bias=0.6)
+    # the music stand, leaning back a little, with a page of music on it
+    m.face([(14, 22, 19), (34, 22, 19), (34, 19, 28), (14, 19, 28)], dk(PIANO, 0.9), (0, 0.95, 0.3), bias=2)
+    lines = [((18, 20.9 - 0.33 * (z - 20), z), (30, 20.9 - 0.33 * (z - 20), z), (60, 60, 90)) for z in (21.5, 23, 24.5, 26)]
+    m.face([(17, 21.6, 20.2), (31, 21.6, 20.2), (31, 19.3, 27.3), (17, 19.3, 27.3)], (250, 244, 224), (0, 0.95, 0.3),
+           lines=lines, bias=2.2)
+    # the keyboard
+    x0, x1 = KEYS_X
+    m.box(x0 - 1.5, 25, 10, x1 + 1.5, 31.5, 13, PIANO)
+    m.box(x0, 25.5, 13, x1, 31, 14.6, (236, 236, 244), top=(252, 252, 255))
+    w = (x1 - x0) / WHITE_KEYS
+    for i in range(1, WHITE_KEYS):
+        m.line((x0 + i * w, 26, 14.65), (x0 + i * w, 31, 14.65), (150, 150, 170), w=0.35, bias=0.3)
+    for i in range(WHITE_KEYS - 1):
+        if i % 7 in (2, 6):                                                  # no black key after E and B
+            continue
+        cx = x0 + (i + 1) * w
+        m.box(cx - w * 0.3, 25.5, 14.6, cx + w * 0.3, 28.6, 15.6, (24, 22, 34))
+    m.box(x0 - 1.5, 24.2, 13, x1 + 1.5, 25.6, 17, PIANO)                     # the board behind the keys
+    m.line((x0, 25.7, 16.2), (x1, 25.7, 16.2), GOLD_TRIM, w=0.5, bias=0.4)
+    return m
+
+
 BUILDERS = {
     'o_home': octo_home, 'o_home_blink': lambda: octo_home(blink=True),
     'o_mail': mailbox, 'o_mail_up': lambda: mailbox(flag_up=True),
@@ -428,6 +469,7 @@ BUILDERS = {
     'h_bed': bed, 'h_bed_covers': lambda: bed(blanket_only=True),
     'h_shelf': trophy_shelf, 'h_desk': desk, 'h_tank': fish_tank, 'h_table': tea_table,
     'h_basket': pet_basket, 'h_hats': hat_stand, 'h_lamp': jelly_lamp, 'h_plant': anemone, 'h_rug': rug,
+    'h_piano': piano,
     't_cup': cup, 't_cup_silver': lambda: cup((214, 220, 236)), 't_bell': bell, 't_crown': crown,
     't_tooth': tooth, 't_pearl': golden_pearl,
 }

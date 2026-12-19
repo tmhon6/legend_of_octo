@@ -515,6 +515,7 @@ Press **Z** next to things to use them:
 | Pebble's basket | Pebble naps here. Wake him up to play as player two, or put him back to bed |
 | Fish tank | Bloop and Blip, who love fish flakes |
 | Jellyfish lamp | Switch it on and off |
+| Piano | Play it! Two octaves from middle C: **Z X C V B N M** are the low white keys and **Q W E R T Y U I** the high ones, with the black keys on the row above each (**S D G H J** and **2 3 5 6 7**). Up/Down opens the song book (Ode to Joy, Twinkle Twinkle, Mary Had a Little Lamb, Für Elise): the next key lights up, and finishing a song earns a star in the book. Click or tap the keys too; Esc stops |
 
 The **mailbox** outside gets a thank-you letter (with a few pearls) from everyone whose side quest
 you finish; its red flag is up when there's new mail. Once you've been home, the house is a warp
@@ -576,7 +577,7 @@ Saves from before scores existed are scored for the progress they've already mad
 * `hifi.py`: the smooth 3D toolkit for the cinematics: shaded sphere impostors, glows and 3D text
 * `cinema.py`: the 3D scenes: the opening (and its smooth dawn sea), the versus entrance, town fly-overs and the milestone medal
 * `cities.py`, `townart.py`: the two towns' maps (and the room inside Octo's house) and their pixel art
-* `home.py`, `home3d.py`: Octo's house: using the bed, diary, trophies, basket and mailbox, and its 3D models
+* `home.py`, `home3d.py`: Octo's house: using the bed, diary, trophies, basket, piano and mailbox, and its 3D models
 * `folk.py`: who lives in the towns, their shops and side quests, and the leaderboard rivals
 * `town.py`: talking, trading, side quests, the journal, the score, milestones, the leaderboard, the museum and the radio
 * `people.py`: the townsfolk and the Living Legend statue
